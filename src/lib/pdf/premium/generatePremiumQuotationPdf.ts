@@ -288,7 +288,7 @@ function doctorCardsHtml(doctors: Doctor[], labels: PremiumLabels): string {
     .map(
       (doctor) => `
     <div class="doctor-card">
-      <img src="${esc(doctor.photoUrl || '')}" alt="">
+      ${doctor.photoUrl ? `<img src="${esc(doctor.photoUrl)}" alt="">` : '<div class="doctor-photo-empty"></div>'}
       <div>
         <h3>${esc(doctor.name)}</h3>
         <p class="doctor-specialty">${esc(doctor.specialty || labels.dentistry)}</p>
@@ -535,6 +535,7 @@ export function generatePremiumQuotationHtml(data: QuotationPdfData, doctors: Do
      pages either way. */
   .doctor-card { display: grid; grid-template-columns: 32mm 1fr; gap: 5mm; border: 1px solid #e0e4e9; border-radius: 6px; padding: 3.5mm; margin-bottom: 3.5mm; break-inside: avoid; page-break-inside: avoid; }
   .doctor-card img { width: 32mm; height: 38mm; object-fit: cover; object-position: top; border-radius: 4px; background: #eef1f5; }
+  .doctor-photo-empty { width: 32mm; height: 38mm; border-radius: 4px; background: #eef1f5; }
   .doctor-card h3 { margin: 1mm 0 2mm; font-size: 15px; }
   .doctor-card p { margin: 1mm 0; font-size: 9px; color: #667080; line-height: 1.5; }
   .doctor-card .doctor-specialty { color: #d8232a; font-weight: 700; }

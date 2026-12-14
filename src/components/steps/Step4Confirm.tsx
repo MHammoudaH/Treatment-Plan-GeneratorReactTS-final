@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { DOCTORS, toPdfDoctor } from '../../data/doctors';
+import { DOCTORS, toEditorialDoctor, toPdfDoctor } from '../../data/doctors';
 import { useQuotation } from '../../context/QuotationContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatMoney } from '../../lib/formatMoney';
 import { buildQuotationPdfData } from '../../lib/pricing/buildQuotationPdfData';
 import { calculateOption } from '../../lib/pricing/engine';
@@ -11,12 +12,17 @@ import { dentalQuoteSnapshot } from '../../lib/patientRecords';
 import { dentalPlanFromState } from '../../lib/editablePlan';
 import { useRecordSaver, type RecordSaveState } from '../../lib/recordSaver';
 import { SaveToRecordsOption } from '../records/SaveToRecordsOption';
+import { EditorialProposalFields } from '../EditorialProposalFields';
+import { editorialFromDental } from '../../lib/pdf/editorial/buildEditorialProposal';
+import { generateEditorialProposalPdf } from '../../lib/pdf/editorial/generateEditorialProposalPdf';
 
 export function Step4Confirm() {
   const { state, dispatch } = useQuotation();
   const { display } = state;
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<number[]>([]);
+  const [proposalOptionIndex, setProposalOptionIndex] = useState(0);
+  const { user } = useAuth();
   const hasPhotos = state.patientPhotos.length > 0;
   const setRecordSave = (recordSave: RecordSaveState) => dispatch({ type: 'SET_RECORD_SAVE', recordSave });
   const recordSaver = useRecordSaver(state.recordSave, setRecordSave);
@@ -46,7 +52,28 @@ export function Step4Confirm() {
     }
   }
 
+  /** The 16:9 editorial proposal: one option (the coordinator's pick), led by the first
+   *  selected doctor, with the uploaded before/after and hotel photos. */
   function handlePremiumPdf() {
+    const pdfData = buildQuotationPdfData(state);
+    if (state.notes.trim()) pdfData.notes = state.notes.trim();
+    const lead = DOCTORS.find((doctor) => selectedDoctorIds.includes(doctor.id));
+    const optionIndex = Math.min(proposalOptionIndex, Math.max(0, pdfData.options.length - 1));
+    const proposal = editorialFromDental(pdfData, {
+      optionIndex,
+      settings: state.editorial,
+      doctor: lead ? toEditorialDoctor(lead, state.patient.language) : null,
+      caseImages: state.caseImages,
+      hotelImages: state.hotelImages,
+      coordinatorName: user?.name ?? '',
+    });
+    generateEditorialProposalPdf(proposal);
+    const quoted = { ...pdfData, options: [pdfData.options[optionIndex]] };
+    void recordSaver.save(pdfData.patient.name, dentalQuoteSnapshot(quoted, 'premium'), dentalPlanFromState(state));
+  }
+
+  /** The original multi-page A4 Premium Proposal (every option, doctor cards, photos page). */
+  function handleClassicPremiumPdf() {
     const chosen = DOCTORS.filter((doctor) => selectedDoctorIds.includes(doctor.id));
     const doctors = (chosen.length > 0 ? chosen : DOCTORS).map((doctor) => toPdfDoctor(doctor, state.patient.language));
     const pdfData = buildQuotationPdfData(state);
@@ -95,7 +122,7 @@ export function Step4Confirm() {
       </div>
 
       <h3>Doctor team (Premium Proposal)</h3>
-      <p className="hint">Pick the doctor(s) to feature on the team page — each option shows the name and specialty. Hold Ctrl (Cmd on Mac) to select more than one; leave none selected to include the full team.</p>
+      <p className="hint">Pick the doctor(s) to feature — each option shows the name and specialty. Hold Ctrl (Cmd on Mac) to select more than one. The 16:9 proposal presents the first selected doctor (none selected: "our medical team"); the classic A4 proposal lists all selected (none selected: the full team).</p>
       <label htmlFor="doctor-select">Doctors</label>
       <select
         id="doctor-select"
@@ -111,7 +138,7 @@ export function Step4Confirm() {
         ))}
       </select>
 
-      <h3>Photos (Premium Proposal)</h3>
+      <h3>Photos (classic A4 Premium Proposal)</h3>
       <p className="hint">
         <strong>Note for the coordinator:</strong> you may upload before &amp; after photos, X-rays, intraoral photos, or
         scans here — they'll be added as their own page in the Premium Proposal PDF. Nothing is uploaded to a server;
@@ -135,12 +162,36 @@ export function Step4Confirm() {
       )}
 
       <h3>Notes</h3>
-      <p className="hint">Printed as its own page near the end of both PDFs. Leave blank to omit.</p>
+      <p className="hint">Printed near the end of every PDF (on the last slide of the 16:9 proposal). Leave blank to omit.</p>
       <textarea
         rows={4}
         value={state.notes}
         onChange={(e) => dispatch({ type: 'SET_NOTES', notes: e.target.value })}
         placeholder="Anything else to include for the patient or the file…"
+      />
+
+      {state.options.length > 1 && (
+        <>
+          <label htmlFor="proposal-option">Option presented in the 16:9 proposal</label>
+          <select id="proposal-option" value={Math.min(proposalOptionIndex, state.options.length - 1)} onChange={(e) => setProposalOptionIndex(Number(e.target.value))}>
+            {state.options.map((option, index) => (
+              <option key={option.id} value={index}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <EditorialProposalFields
+        settings={state.editorial}
+        onChange={(editorial) => dispatch({ type: 'SET_EDITORIAL', editorial })}
+        currency={display.currency}
+        caseImages={state.caseImages}
+        hotelImages={state.hotelImages}
+        onAddImages={(kind, images) => dispatch({ type: 'ADD_EDITORIAL_IMAGES', kind, images })}
+        onRemoveImage={(kind, index) => dispatch({ type: 'REMOVE_EDITORIAL_IMAGE', kind, index })}
+        showMaterialToggle
+        caseFallbackHint="Without uploads, one of the clinic's own before/after cases is used."
       />
 
       <SaveToRecordsOption state={state.recordSave} onChange={setRecordSave} status={recordSaver.status} />
@@ -152,8 +203,11 @@ export function Step4Confirm() {
         <button type="button" onClick={handleSimplePdf}>
           Generate Simple Quotation PDF
         </button>
-        <button type="button" onClick={handlePremiumPdf}>
+        <button type="button" onClick={handlePremiumPdf} disabled={state.options.length === 0}>
           Generate Premium Proposal PDF
+        </button>
+        <button type="button" className="secondary" onClick={handleClassicPremiumPdf}>
+          Classic A4 Premium Proposal
         </button>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import type { QuotationLanguage } from '../lib/pdf/types';
+import type { EditorialDoctor } from '../lib/pdf/editorial/types';
 
 /**
  * DutyAI clinical team.
@@ -37,6 +38,16 @@ export interface DoctorPdfTranslation {
    *  the Premium PDF only falls back to it when `bio` is empty, which never happens today
    *  since `bio` is always populated (see `toPdfDoctor`). */
   expertise?: string[];
+  /** Pre-written education / experience lines for the editorial proposal's doctor slide. */
+  dossier?: DoctorDossier;
+}
+
+/** Education and experience lines exactly as the 16:9 editorial proposal prints them
+ *  (`toEditorialDoctor`). Optional — without it the lines are built from `education` and
+ *  `experienceHistory`. */
+export interface DoctorDossier {
+  education: string[];
+  experience: string[];
 }
 
 export interface DoctorProfile {
@@ -59,8 +70,11 @@ export interface DoctorProfile {
   /** Detailed employment history, richest for Elvin Guliyev and Vail Aksoy — merged in from
    *  their "Better by MTA" CV PDFs, which had more detail than doctors.js's own field. */
   experienceHistory?: ExperienceEntry[];
+  /** Public path of the headshot, or '' when the clinic has not supplied one yet. */
   photoUrl: string;
   source: string;
+  /** English education / experience lines for the editorial proposal (see `DoctorDossier`). */
+  dossier?: DoctorDossier;
   /** Russian/French/Italian/Spanish/Arabic versions of what the Premium Proposal PDF prints for this
    *  doctor — see `DoctorPdfTranslation`. English has no entry here; it's the existing
    *  `specialty`/`expertise`/`treatments` fields above, via `bioFor()`. A good-faith
@@ -302,6 +316,75 @@ export const DOCTORS: DoctorProfile[] = [
       },
     },
   },
+  {
+    // From the clinic's own editorial proposal (December 2026). No headshot supplied yet —
+    // `photoUrl` stays empty until one is added under /public/assets/doctors.
+    id: 5,
+    name: 'Dr. Umut Yağız',
+    clinic: 'Duty Clinic',
+    specialty: 'Aesthetic and Prosthetic Dentistry',
+    education: [{ degree: 'Faculty of Dentistry', university: 'Istanbul University', years: '2012-2018' }],
+    expertise: ['smile design', 'aesthetic and prosthetic dentistry', 'implant prosthetics'],
+    experienceHistory: [
+      { role: 'Dentist', clinic: 'Özel Altındiş', location: '', period: '2025 - Present' },
+      { role: 'Dentist', clinic: 'Özel Güneşli Erdem', location: '', period: '2021-2024' },
+      { role: 'Chief Physician', clinic: 'Özel Avrasyadent', location: '', period: '2018-2020' },
+    ],
+    treatments: ['Smile design', 'Veneers', 'Aesthetic dentistry', 'Implant prosthetics'],
+    photoUrl: '',
+    source: 'Duty Clinic editorial proposal (December 2026)',
+    dossier: {
+      education: ['Istanbul University, Faculty of Dentistry (2012–2018)'],
+      experience: ['Özel Altındiş (since 2025)', 'Özel Güneşli Erdem (2021–2024)', 'chief physician at Özel Avrasyadent (2018–2020)'],
+    },
+    translations: {
+      Russian: {
+        specialty: 'Эстетическая и ортопедическая стоматология',
+        bio: 'Эстетическая и ортопедическая стоматология. Специализация: дизайн улыбки, эстетическая и ортопедическая стоматология, протезирование на имплантатах.',
+        expertise: ['дизайн улыбки', 'эстетическая и ортопедическая стоматология', 'протезирование на имплантатах'],
+        dossier: {
+          education: ['Стамбульский университет, стоматологический факультет (2012–2018)'],
+          experience: ['Özel Altındiş (с 2025)', 'Özel Güneşli Erdem (2021–2024)', 'главврач Özel Avrasyadent (2018–2020)'],
+        },
+      },
+      French: {
+        specialty: 'Dentisterie esthétique et prothétique',
+        bio: 'Dentisterie esthétique et prothétique. Spécialisation : design du sourire, dentisterie esthétique et prothétique, prothèses sur implants.',
+        expertise: ['design du sourire', 'dentisterie esthétique et prothétique', 'prothèses sur implants'],
+        dossier: {
+          education: ['Université d’Istanbul, faculté de médecine dentaire (2012–2018)'],
+          experience: ['Özel Altındiş (depuis 2025)', 'Özel Güneşli Erdem (2021–2024)', 'médecin-chef à Özel Avrasyadent (2018–2020)'],
+        },
+      },
+      Italian: {
+        specialty: 'Odontoiatria estetica e protesica',
+        bio: 'Odontoiatria estetica e protesica. Specializzazione: smile design, odontoiatria estetica e protesica, protesi su impianti.',
+        expertise: ['smile design', 'odontoiatria estetica e protesica', 'protesi su impianti'],
+        dossier: {
+          education: ['Università di Istanbul, Facoltà di Odontoiatria (2012–2018)'],
+          experience: ['Özel Altındiş (dal 2025)', 'Özel Güneşli Erdem (2021–2024)', 'direttore sanitario presso Özel Avrasyadent (2018–2020)'],
+        },
+      },
+      Spanish: {
+        specialty: 'Odontología estética y protésica',
+        bio: 'Odontología estética y protésica. Especialización: diseño de sonrisa, odontología estética y protésica, prótesis sobre implantes.',
+        expertise: ['diseño de sonrisa', 'odontología estética y protésica', 'prótesis sobre implantes'],
+        dossier: {
+          education: ['Universidad de Estambul, Facultad de Odontología (2012–2018)'],
+          experience: ['Özel Altındiş (desde 2025)', 'Özel Güneşli Erdem (2021–2024)', 'director médico en Özel Avrasyadent (2018–2020)'],
+        },
+      },
+      Arabic: {
+        specialty: 'طب الأسنان التجميلي والتعويضي',
+        bio: 'طب الأسنان التجميلي والتعويضي. التخصص: تصميم الابتسامة، وطب الأسنان التجميلي والتعويضي، والتركيبات على الزرعات.',
+        expertise: ['تصميم الابتسامة', 'طب الأسنان التجميلي والتعويضي', 'التركيبات على الزرعات'],
+        dossier: {
+          education: ['جامعة إسطنبول، كلية طب الأسنان (2012–2018)'],
+          experience: ['Özel Altındiş (منذ 2025)', 'Özel Güneşli Erdem (2021–2024)', 'رئيس الأطباء في Özel Avrasyadent (2018–2020)'],
+        },
+      },
+    },
+  },
 ];
 
 /** Builds a one-line specialty + years-of-experience-derived bio blurb for the Premium
@@ -331,4 +414,27 @@ export function toPdfDoctor(
     bio: t?.bio ?? bioFor(doctor),
     expertise: t?.expertise ?? doctor.expertise ?? doctor.treatments,
   };
+}
+
+/** The doctor dossier printed on the editorial proposal's doctor slide, in `language`: the
+ *  pre-written `dossier` lines when there are any, otherwise lines built from the profile
+ *  (university/degree/years, clinic/period — proper nouns, so kept as recorded). */
+export function toEditorialDoctor(doctor: DoctorProfile, language: QuotationLanguage = 'English'): EditorialDoctor {
+  const t = language !== 'English' ? doctor.translations?.[language] : undefined;
+  const dossier = t?.dossier ?? doctor.dossier;
+  const education =
+    dossier?.education ??
+    doctor.education.slice(0, 2).map((entry) => {
+      const years = entry.years ?? entry.year;
+      return `${entry.university}, ${entry.degree}${years ? ` (${years})` : ''}`;
+    });
+  const experience =
+    dossier?.experience ??
+    (doctor.experienceHistory?.length
+      ? doctor.experienceHistory.slice(0, 3).map((entry) => `${entry.clinic} (${entry.period})`)
+      : doctor.experience
+        ? [doctor.experience]
+        : []);
+  const specialization = (t?.expertise ?? doctor.expertise ?? doctor.treatments).slice(0, 4).join(language === 'Arabic' ? '، ' : ', ');
+  return { name: doctor.name, education, specialization, experience };
 }

@@ -4,6 +4,7 @@ import type { RatesResult } from '../lib/currencyRates';
 import { INITIAL_RECORD_SAVE, type RecordSaveState } from '../lib/recordSaver';
 import type { PatientTreatmentData, QuotationLanguage } from '../lib/pdf/types';
 import type { ToothMark } from '../lib/dental/teeth';
+import { DEFAULT_EDITORIAL_SETTINGS, type EditorialSettings } from '../lib/pdf/editorial/types';
 
 export interface PatientInfo {
   name: string;
@@ -91,6 +92,13 @@ export interface WizardState {
   recordSave: RecordSaveState;
   /** Re-opened from an older quote's summary (no full plan was saved) — show a "please check" note. */
   rebuiltFromSummary?: boolean;
+  /** Offer type, travel period, deposit and material for the 16:9 editorial proposal. */
+  editorial: EditorialSettings;
+  /** Before/after photos for the editorial proposal's doctor slide — data URLs, resized
+   *  client-side, never uploaded (like `patientPhotos`). */
+  caseImages: string[];
+  /** Photos of the chosen hotel for the editorial proposal's logistics slide. */
+  hotelImages: string[];
 }
 
 export function createInitialState(): WizardState {
@@ -108,5 +116,8 @@ export function createInitialState(): WizardState {
     replaceImplantMapWithPhotos: false,
     liveRates: null,
     recordSave: INITIAL_RECORD_SAVE,
+    editorial: { ...DEFAULT_EDITORIAL_SETTINGS },
+    caseImages: [],
+    hotelImages: [],
   };
 }

@@ -59,6 +59,12 @@ export interface PlasticPremiumInput {
     transfer: number;
     /** Final total, honouring any coordinator override. */
     total: number;
+    /** Surgery + hotel + transfer before the coordinator's total override — the editorial
+     *  proposal shows the difference to `total` as a discount. Optional (older callers). */
+    calculatedTotal?: number;
+    /** Catalog nightly hotel rate in `currency`, or null when the coordinator overrode the
+     *  hotel total (no per-night figure exists then). Optional (older callers). */
+    hotelNightly?: number | null;
   };
   /** Resolved before-after image URLs (may be empty). */
   gallery: string[];

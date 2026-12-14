@@ -13,6 +13,7 @@ import {
   type PaymentMethod,
   type WizardState,
 } from '../types/wizard';
+import type { EditorialImageKind, EditorialSettings } from '../lib/pdf/editorial/types';
 
 type Action =
   | { type: 'SET_STEP'; step: WizardState['step'] }
@@ -35,6 +36,9 @@ type Action =
   | { type: 'ADD_PATIENT_PHOTOS'; photos: string[] }
   | { type: 'REMOVE_PATIENT_PHOTO'; index: number }
   | { type: 'SET_REPLACE_IMPLANT_MAP_WITH_PHOTOS'; value: boolean }
+  | { type: 'SET_EDITORIAL'; editorial: Partial<EditorialSettings> }
+  | { type: 'ADD_EDITORIAL_IMAGES'; kind: EditorialImageKind; images: string[] }
+  | { type: 'REMOVE_EDITORIAL_IMAGE'; kind: EditorialImageKind; index: number }
   | { type: 'RESET' };
 
 /** "1 USD = X `currency`" — live when available, otherwise the old fixed rate. */
@@ -131,6 +135,16 @@ function reducer(state: WizardState, action: Action): WizardState {
       return { ...state, patientPhotos: state.patientPhotos.filter((_, i) => i !== action.index) };
     case 'SET_REPLACE_IMPLANT_MAP_WITH_PHOTOS':
       return { ...state, replaceImplantMapWithPhotos: action.value };
+    case 'SET_EDITORIAL':
+      return { ...state, editorial: { ...state.editorial, ...action.editorial } };
+    case 'ADD_EDITORIAL_IMAGES':
+      return action.kind === 'case'
+        ? { ...state, caseImages: [...state.caseImages, ...action.images] }
+        : { ...state, hotelImages: [...state.hotelImages, ...action.images] };
+    case 'REMOVE_EDITORIAL_IMAGE':
+      return action.kind === 'case'
+        ? { ...state, caseImages: state.caseImages.filter((_, i) => i !== action.index) }
+        : { ...state, hotelImages: state.hotelImages.filter((_, i) => i !== action.index) };
     case 'SET_RECORD_SAVE':
       return { ...state, recordSave: action.recordSave };
     case 'RESET':

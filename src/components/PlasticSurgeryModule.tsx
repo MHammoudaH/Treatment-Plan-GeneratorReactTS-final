@@ -14,6 +14,11 @@ import { SaveToRecordsOption } from './records/SaveToRecordsOption';
 import { plasticQuoteSnapshot } from '../lib/patientRecords';
 import { INITIAL_RECORD_SAVE, useRecordSaver, type RecordSaveState } from '../lib/recordSaver';
 import { NumberField } from './NumberField';
+import { EditorialProposalFields } from './EditorialProposalFields';
+import { useAuth } from '../context/AuthContext';
+import { editorialFromPlastic } from '../lib/pdf/editorial/buildEditorialProposal';
+import { generateEditorialProposalPdf } from '../lib/pdf/editorial/generateEditorialProposalPdf';
+import { DEFAULT_EDITORIAL_SETTINGS, type EditorialImageKind, type EditorialSettings } from '../lib/pdf/editorial/types';
 
 interface Props {
   onBack: () => void;
@@ -75,6 +80,20 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
   const [includeWeightInPdf, setIncludeWeightInPdf] = useState(plan?.includeWeightInPdf ?? true);
   const [recordSave, setRecordSave] = useState<RecordSaveState>(() => (opened ? recordSaveFor(opened) : INITIAL_RECORD_SAVE));
   const recordSaver = useRecordSaver(recordSave, setRecordSave);
+  // 16:9 editorial proposal: offer badge, travel period, deposit, and the coordinator's own
+  // before/after and hotel photos (data URLs, never uploaded — like the dental photos).
+  const [editorial, setEditorial] = useState<EditorialSettings>(() => ({ ...DEFAULT_EDITORIAL_SETTINGS, ...plan?.editorial }));
+  const [caseImages, setCaseImages] = useState<string[]>([]);
+  const [hotelImages, setHotelImages] = useState<string[]>([]);
+  const { user } = useAuth();
+
+  function addEditorialImages(kind: EditorialImageKind, images: string[]) {
+    (kind === 'case' ? setCaseImages : setHotelImages)((prev) => [...prev, ...images]);
+  }
+
+  function removeEditorialImage(kind: EditorialImageKind, index: number) {
+    (kind === 'case' ? setCaseImages : setHotelImages)((prev) => prev.filter((_, i) => i !== index));
+  }
 
   const cards = useMemo(() => {
     const list = category === 'All' ? PLASTIC_SURGERIES : PLASTIC_SURGERIES.filter((item) => item.category === category);
@@ -144,10 +163,14 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
     setHotelNights(longest);
   }, [selectedItems, nightsEdited]);
 
-  function hotelPriceUsd(): number {
+  function hotelNightlyUsd(): number {
     const hotel = PRICING.hotels.find((item) => item.id === hotelId);
     if (!hotel || hotelNights === 0) return 0;
-    return Number(hotel.single ?? hotel.roomOptions?.[0]?.price ?? 0) * hotelNights;
+    return Number(hotel.single ?? hotel.roomOptions?.[0]?.price ?? 0);
+  }
+
+  function hotelPriceUsd(): number {
+    return hotelNightlyUsd() * hotelNights;
   }
 
   function quotationTotals() {
@@ -165,16 +188,19 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
     // computed hotel cost (catalog nightly rate × nights) with a negotiated figure.
     const hotelAuto = hotelPriceUsd() * displayRate;
     const hotel = hotelPriceOverride !== '' ? Math.max(0, Number(hotelPriceOverride) || 0) : hotelAuto;
+    // Per-night rate for the proposal — none when the coordinator typed a hotel total instead.
+    const hotelNightly = hotelPriceOverride !== '' ? null : hotelNightlyUsd() * displayRate;
     const transfer = transferIncluded ? 150 * displayRate : 0;
     const subtotal = surgeryTotal + hotel + transfer;
     const calculated = subtotal;
     // A non-empty "Final total override" wins over the calculated total — this is the number
     // that goes on the proposal.
     const finalTotal = manualTotal.trim() === '' ? calculated : Math.max(0, Number(manualTotal) || 0);
-    return { surgeryItems, surgeryTotal, hotel, hotelAuto, transfer, subtotal, calculated, finalTotal };
+    return { surgeryItems, surgeryTotal, hotel, hotelAuto, hotelNightly, transfer, subtotal, calculated, finalTotal };
   }
 
-  function generateProposal() {
+  /** `editorial`: the 16:9 slide proposal; `classic`: the original A4 Premium Proposal. */
+  function generateProposal(kind: 'editorial' | 'classic') {
     if (selectedItems.length === 0 || !allSelectedPriced) return;
     const hotel = PRICING.hotels.find((item) => item.id === hotelId);
     const totals = quotationTotals();
@@ -209,10 +235,16 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
         hotel: totals.hotel,
         transfer: totals.transfer,
         total,
+        calculatedTotal: totals.calculated,
+        hotelNightly: totals.hotelNightly,
       },
       gallery: combinedGallery(selectedItems),
     };
-    generatePlasticPremiumPdf(pdfInput);
+    if (kind === 'editorial') {
+      generateEditorialProposalPdf(editorialFromPlastic(pdfInput, { settings: editorial, caseImages, hotelImages, coordinatorName: user?.name ?? '' }));
+    } else {
+      generatePlasticPremiumPdf(pdfInput);
+    }
     const editablePlan: PlasticPlan = {
       module: 'plastic',
       version: 1,
@@ -234,6 +266,7 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
       bmi: bmiValues,
       expectedWeightOverride,
       includeWeightInPdf,
+      editorial,
     };
     void recordSaver.save(patientName, plasticQuoteSnapshot(pdfInput), editablePlan);
 
@@ -559,10 +592,22 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
           </div>
           <label htmlFor="plastic-final-note">Final quotation notes</label>
           <textarea id="plastic-final-note" rows={3} value={coordinatorNote} onChange={(e) => setCoordinatorNote(e.target.value)} />
+          <EditorialProposalFields
+            settings={editorial}
+            onChange={(patch) => setEditorial((prev) => ({ ...prev, ...patch }))}
+            currency={currency}
+            caseImages={caseImages}
+            hotelImages={hotelImages}
+            onAddImages={addEditorialImages}
+            onRemoveImage={removeEditorialImage}
+            showMaterialToggle={false}
+            caseFallbackHint="Without uploads, the gallery photos matched to the selected procedures are used. Leave the travel period empty to print the travel date's month."
+          />
           <SaveToRecordsOption state={recordSave} onChange={setRecordSave} status={recordSaver.status} />
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setPage(1)}>Back to appointment</button>
-            <button type="button" disabled={!allSelectedPriced} onClick={generateProposal}>Generate Premium Proposal PDF</button>
+            <button type="button" disabled={!allSelectedPriced} onClick={() => generateProposal('editorial')}>Generate Premium Proposal PDF</button>
+            <button type="button" className="secondary" disabled={!allSelectedPriced} onClick={() => generateProposal('classic')}>Classic A4 Premium Proposal</button>
           </div>
         </section>
       ) : null}

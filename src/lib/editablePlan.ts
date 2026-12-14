@@ -11,6 +11,7 @@ import type { QuoteSnapshot } from './api';
 import type { BmiValues } from './bmi';
 import type { PlasticCurrency } from './currencyRates';
 import type { QuotationLanguage } from './pdf/types';
+import { DEFAULT_EDITORIAL_SETTINGS, type EditorialSettings } from './pdf/editorial/types';
 import { createOptionInput } from './pricing/engine';
 import type { RecordSaveState } from './recordSaver';
 
@@ -27,6 +28,8 @@ export interface DentalPlan {
   options: WizardState['options'];
   display: WizardState['display'];
   notes: string;
+  /** Editorial-proposal settings (absent in plans saved before it existed). */
+  editorial?: EditorialSettings;
 }
 
 export interface PlasticPlan {
@@ -52,6 +55,8 @@ export interface PlasticPlan {
   bmi: BmiValues;
   expectedWeightOverride: string;
   includeWeightInPdf: boolean;
+  /** Editorial-proposal settings (absent in plans saved before it existed). */
+  editorial?: EditorialSettings;
 }
 
 export type EditablePlan = DentalPlan | PlasticPlan;
@@ -76,6 +81,7 @@ export function dentalPlanFromState(state: WizardState): DentalPlan {
     options: state.options,
     display: state.display,
     notes: state.notes,
+    editorial: state.editorial,
   };
 }
 
@@ -105,6 +111,7 @@ export function wizardStateFromPlan(opened: OpenedPlan & { plan: DentalPlan }): 
     // A rebuilt plan never knew its rate: let today's live rate fill it in.
     display: { ...initial.display, ...plan.display, fxRateEdited: !plan.rebuilt && (plan.display?.currency ?? 'USD') !== 'USD' },
     notes: plan.notes ?? '',
+    editorial: { ...DEFAULT_EDITORIAL_SETTINGS, ...plan.editorial },
     recordSave: recordSaveFor(opened),
     rebuiltFromSummary: plan.rebuilt === true,
   };
