@@ -22,6 +22,8 @@
 import type { QuotationDisplayOptions, QuotationLanguage, QuotationOption, QuotationPdfData, QuotationVisit } from '../types';
 import { getPremiumLabels, type PremiumLabels } from './labels';
 import { HTML_LANG } from '../types';
+import { assetUrl } from '../../assetUrl';
+import { printHtmlDocument } from '../printHtml';
 import { formatStayCount } from '../plurals';
 import { withOrigin } from '../originLabels';
 import { translateOptionName, translateProcedureName, translateProcedureUnit, translateProductName, translateRoomType } from '../contentTranslations';
@@ -288,7 +290,7 @@ function doctorCardsHtml(doctors: Doctor[], labels: PremiumLabels): string {
     .map(
       (doctor) => `
     <div class="doctor-card">
-      ${doctor.photoUrl ? `<img src="${esc(doctor.photoUrl)}" alt="">` : '<div class="doctor-photo-empty"></div>'}
+      ${doctor.photoUrl ? `<img src="${esc(assetUrl(doctor.photoUrl))}" alt="">` : '<div class="doctor-photo-empty"></div>'}
       <div>
         <h3>${esc(doctor.name)}</h3>
         <p class="doctor-specialty">${esc(doctor.specialty || labels.dentistry)}</p>
@@ -568,11 +570,11 @@ ${RTL_CSS}
 <body>
 
 <section class="page cover">
-  <img class="cover-image" src="/assets/patients/0002.jpg" alt="">
+  <img class="cover-image" src="${assetUrl('/assets/patients/0002.jpg')}" alt="">
   <div class="cover-overlay"></div>
   <div class="cover-content">
     <div>
-      <div class="logo-card"><img src="/assets/logo/Logo-main.png" alt="Duty Clinic"></div>
+      <div class="logo-card"><img src="${assetUrl('/assets/brand/duty-clinic-logo.png')}" alt="Duty Clinic"></div>
       <div class="cover-rule"></div>
       <div class="eyebrow">Duty Clinic Istanbul</div>
       <h1>${esc(labels.proposal)}</h1>
@@ -650,7 +652,7 @@ ${optionBlocks}
     <h2>${esc(labels.experience)}</h2>
     <p class="intro">${esc(labels.experienceIntro)}</p>
     <div class="clinic-gallery">
-      ${CLINIC_IMAGES.map((src) => `<img src="${src}" alt="Duty Clinic Istanbul">`).join('')}
+      ${CLINIC_IMAGES.map((src) => `<img src="${esc(assetUrl(src))}" alt="Duty Clinic Istanbul">`).join('')}
     </div>
     ${notesSection}
   </div>
@@ -658,7 +660,7 @@ ${optionBlocks}
 
 <section class="page closing">
   <div class="closing-inner">
-    <div class="logo-card"><img src="/assets/logo/Logo-main.png" alt="Duty Clinic"></div>
+    <div class="logo-card"><img src="${assetUrl('/assets/brand/duty-clinic-logo.png')}" alt="Duty Clinic"></div>
     <h2>${esc(labels.closing)}</h2>
     <p>Duty Clinic Istanbul<br>${esc(labels.closingTagline)}</p>
     <div class="important">
@@ -674,46 +676,12 @@ ${optionBlocks}
 }
 
 /**
- * Renders, opens and prints the Premium Proposal PDF for `data` (waiting for cover/clinic/
- * doctor images to load before invoking `window.print()`).
+ * Renders, opens and prints the Premium Proposal PDF for `data` (waiting for the cover, clinic
+ * and doctor images to decode and the fonts to load before invoking `window.print()`).
  *
  * Must be called from a browser context (uses `window.open`); typically wired to a button's
  * `onClick`. Legacy source: `generatePremiumQuotationPdf()`.
  */
 export function generatePremiumQuotationPdf(data: QuotationPdfData, doctors: Doctor[] = []): void {
-  const html = generatePremiumQuotationHtml(data, doctors);
-  const printWindow = window.open('', '_blank');
-
-  if (!printWindow) {
-    alert('Please allow pop-ups for DutyAI to generate the Premium Proposal.');
-    return;
-  }
-
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-
-  const printWhenReady = (): void => {
-    const images = Array.from(printWindow.document.images || []);
-    const waitForImages = images.map((image) => {
-      if (image.complete) return Promise.resolve();
-      return new Promise<void>((resolve) => {
-        image.addEventListener('load', () => resolve(), { once: true });
-        image.addEventListener('error', () => resolve(), { once: true });
-      });
-    });
-
-    Promise.all(waitForImages).then(() => {
-      setTimeout(() => {
-        printWindow.focus();
-        printWindow.print();
-      }, 250);
-    });
-  };
-
-  if (printWindow.document.readyState === 'complete') {
-    printWhenReady();
-  } else {
-    printWindow.addEventListener('load', printWhenReady, { once: true });
-  }
+  printHtmlDocument(generatePremiumQuotationHtml(data, doctors), 'Please allow pop-ups for DutyAI to generate the Premium Proposal.');
 }

@@ -34,6 +34,9 @@ export interface EditorialSettings {
   deposit: number | null;
   /** Dental only: the veneers/crowns are Ivoclar IPS e.max (adds the Ivoclar protocol slide). */
   emaxMaterial: boolean;
+  /** The doctor's diagnosis / clinical plan, pasted as written (any language, several lines).
+   *  Printed on the cover and on the clinical-conditions slide; '' prints nothing. */
+  diagnosis: string;
 }
 
 export const DEFAULT_EDITORIAL_SETTINGS: EditorialSettings = {
@@ -41,6 +44,7 @@ export const DEFAULT_EDITORIAL_SETTINGS: EditorialSettings = {
   travelPeriod: '',
   deposit: null,
   emaxMaterial: false,
+  diagnosis: '',
 };
 
 export type EditorialImageKind = 'case' | 'hotel';
@@ -54,6 +58,12 @@ export interface EditorialHeroImage {
 
 export interface EditorialDoctor {
   name: string;
+  /** Professional title under the name, e.g. "Aesthetic and Prosthetic Dentist". */
+  title: string;
+  /** The doctor's part in this treatment; '' when not recorded. */
+  roleInTreatment: string;
+  /** Portrait (public path or data URL); '' when there is none. */
+  photoUrl: string;
   education: string[];
   specialization: string;
   experience: string[];
@@ -162,4 +172,6 @@ export interface EditorialProposal {
   warrantyYears: number | null;
   coordinatorName: string;
   notes: string;
+  /** The doctor's diagnosis / clinical plan notes, exactly as pasted ('' when none). */
+  diagnosis: string;
 }

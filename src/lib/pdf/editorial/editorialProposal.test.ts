@@ -9,7 +9,8 @@ import type { PlasticSurgeryItem } from '../../../data/plasticSurgery';
 import { editorialFromDental, editorialFromPlastic, formatEditorialMoney } from './buildEditorialProposal';
 import { generateEditorialProposalHtml } from './generateEditorialProposalPdf';
 import { DEFAULT_EDITORIAL_SETTINGS, type EditorialSettings } from './types';
-import { EDITORIAL_DEFAULT_IMAGES } from './clinicFacts';
+import { EDITORIAL_LOGO } from './clinicFacts';
+import { defaultDentalCases, dentalHeroPhoto } from '../../../data/clinicPhotos';
 
 const NBSP = ' ';
 const UMUT = DOCTORS.find((doctor) => doctor.name === 'Dr. Umut Yağız')!;
@@ -38,17 +39,27 @@ function referenceState(language: QuotationLanguage = 'Russian', overrides: Part
   };
 }
 
-const HOLIDAY: EditorialSettings = { offerType: 'holiday', travelPeriod: 'начало февраля 2027', deposit: 450, emaxMaterial: true };
+const HOLIDAY: EditorialSettings = { offerType: 'holiday', travelPeriod: 'начало февраля 2027', deposit: 450, emaxMaterial: true, diagnosis: '' };
+const ELVIN = DOCTORS.find((doctor) => doctor.name === 'Dr. Dt. Elvin Guliyev')!;
 
-function dentalHtml(language: QuotationLanguage, settings: EditorialSettings = HOLIDAY, state = referenceState(language)) {
+function dentalHtml(language: QuotationLanguage, settings: EditorialSettings = HOLIDAY, state = referenceState(language), lead = UMUT) {
   const proposal = editorialFromDental(buildQuotationPdfData(state), {
     settings,
-    doctor: toEditorialDoctor(UMUT, language),
+    doctor: toEditorialDoctor(lead, language),
     caseImages: [],
     hotelImages: [],
     coordinatorName: 'Alexander',
   });
-  return { proposal, html: generateEditorialProposalHtml(proposal) };
+  const raw = generateEditorialProposalHtml(proposal);
+  // Number ranges carry word joiners (no line break inside "2012–2018"); compare without them.
+  return { proposal, html: raw.replace(/\u2060/g, ''), raw };
+}
+
+/** 6 Straumann implants + 12 e.max crowns, otherwise the reference case. */
+function implantState(language: QuotationLanguage): WizardState {
+  const state = referenceState(language);
+  const option = { ...state.options[0], implant: { itemId: 'straumann', count: 6, markupPercent: 0, finalUnitPriceOverride: null }, crown: { itemId: 'emax', count: 12, markupPercent: 0, finalUnitPriceOverride: null }, veneer: { itemId: null, count: 0, markupPercent: 0, finalUnitPriceOverride: null } };
+  return { ...state, options: [option] };
 }
 
 const slideCount = (html: string) => (html.match(/<section class="slide/g) ?? []).length;
@@ -101,8 +112,22 @@ describe('editorial proposal — the clinic reference (Russian)', () => {
     expect(html).toContain('− €395');
   });
 
-  it('falls back to the clinic’s own before/after case when nothing was uploaded', () => {
-    expect(html).toContain(EDITORIAL_DEFAULT_IMAGES.aestheticCase);
+  it('picks the clinic’s own veneer case and hero smile when nothing was chosen', () => {
+    expect(proposal.caseImages).toEqual(defaultDentalCases('veneers'));
+    expect(proposal.hotelImages).toEqual(['/assets/hotels/ottoman-s-life-hotel-deluxe.jpg']); // Ottoman's Life, from the bundled photos
+    expect(proposal.caseImages[0]).toMatch(/^\/assets\/marketing\/dental\/smile-makeover\//);
+    expect(html).toContain(proposal.caseImages[0]);
+    expect(proposal.heroImage).toEqual({ src: dentalHeroPhoto('veneers'), focus: 'cover' });
+  });
+
+  it('prints the official logo on the cover and the last slide, a signature on slides 02–10, and the doctor’s portrait', () => {
+    expect(html.split(`<img class="logo`).length - 1).toBe(2);
+    expect(html).toContain(`url("${EDITORIAL_LOGO}")`); // the one-colour logo (signature, price card)
+    const slides = html.split('<section class="slide').slice(1);
+    expect(slides.map((slide) => slide.includes('class="slide-mark"'))).toEqual([false, ...Array(9).fill(true), false]);
+    expect(slides[9]).toContain('<div class="price-card">\n        <div class="logo-mask"');
+    expect(html).toContain('/assets/doctors/dr-umut-yagiz.jpg');
+    expect(html).toContain('Стоматолог-эстетист и ортопед');
   });
 });
 
@@ -126,12 +151,6 @@ describe('editorial proposal — every language and treatment', () => {
       ...overrides,
     };
   }
-
-  const implantState = (language: QuotationLanguage) => {
-    const state = referenceState(language);
-    const option = { ...state.options[0], implant: { itemId: 'straumann', count: 6, markupPercent: 0, finalUnitPriceOverride: null }, crown: { itemId: 'emax', count: 12, markupPercent: 0, finalUnitPriceOverride: null }, veneer: { itemId: null, count: 0, markupPercent: 0, finalUnitPriceOverride: null } };
-    return { ...state, options: [option] };
-  };
 
   for (const language of QUOTATION_LANGUAGES) {
     it(`${language}: aesthetic, restorative and plastic all render 11 clean slides`, () => {
@@ -208,5 +227,76 @@ describe('formatEditorialMoney', () => {
     expect(formatEditorialMoney(3600, 'GBP', 'Italian')).toBe('£3600');
     expect(formatEditorialMoney(13600, 'GBP', 'Italian')).toBe('£13.600');
     expect(formatEditorialMoney(65.5, 'USD', 'Arabic')).toBe('$65.50');
+  });
+});
+
+describe('editorial proposal — doctor CVs and the pasted diagnosis', () => {
+  const ARABIC_DX = '27 زيركونيا كراون (13 علوي + 14 سفلي) مع التأكيد على نوع الزرعة الموجودة .';
+  const ENGLISH_DX = '4 implants for the upper jaw .\n- 2-3 implants for the lower jaw according to clinical examination for anteriors .\n----------------------------------\n+ 24 zirconia crowns .';
+
+  it('Arabic + Dr. Elvin Guliyev: his own CV and portrait, never Dr. Umut’s', () => {
+    const { proposal, html } = dentalHtml('Arabic', { ...DEFAULT_EDITORIAL_SETTINGS, diagnosis: ARABIC_DX }, implantState('Arabic'), ELVIN);
+    expect(proposal.doctor?.photoUrl).toBe('/assets/doctors/dr-elvin-guliyev.jpg');
+    expect(html).toContain('/assets/doctors/dr-elvin-guliyev.jpg');
+    expect(html).toContain('أخصائي جراحة الفم والأسنان والوجه والفكين');
+    expect(html).toContain('<bdi dir="ltr">Dr. Dt. Elvin Guliyev</bdi>');
+    expect(html).not.toContain('dr-umut-yagiz');
+    expect(html).not.toContain('جامعة إسطنبول');
+  });
+
+  it('an Arabic diagnosis is right to left with every number isolated, in any proposal language', () => {
+    for (const language of ['Arabic', 'English'] as const) {
+      const { html } = dentalHtml(language, { ...DEFAULT_EDITORIAL_SETTINGS, diagnosis: ARABIC_DX }, implantState(language), ELVIN);
+      const blocks = html.match(/<div class="diagnosis" dir="rtl">[^]*?<\/div>/g) ?? [];
+      expect(blocks, language).toHaveLength(2); // cover + clinical-conditions slide
+      for (const n of ['27', '13', '14']) expect(blocks[0]).toContain(`<bdi dir="ltr">${n}</bdi>`);
+      expect(blocks[0]).toContain('زيركونيا كراون');
+    }
+  });
+
+  it('an English multi-line diagnosis keeps its lines, left to right, under its own headings', () => {
+    const { proposal, html } = dentalHtml('English', { ...DEFAULT_EDITORIAL_SETTINGS, diagnosis: `\r\n${ENGLISH_DX.replace(/\n/g, '\r\n')}  \r\n\r\n` }, implantState('English'));
+    expect(proposal.diagnosis).toBe(ENGLISH_DX);
+    expect(html.split(`<div class="diagnosis" dir="ltr">${ENGLISH_DX}</div>`).length - 1).toBe(2);
+    expect(html).toContain('PRELIMINARY PLAN · CLINICAL ASSESSMENT');
+    expect(html).toContain('Clinical diagnosis &amp; doctor’s assessment');
+    expect(html).toContain('white-space: pre-line');
+    expect(html).toContain('Aesthetic and Prosthetic Dentist');
+  });
+
+  it('an English diagnosis in an Arabic proposal stays left to right; no diagnosis prints nothing', () => {
+    const { html } = dentalHtml('Arabic', { ...DEFAULT_EDITORIAL_SETTINGS, diagnosis: ENGLISH_DX }, implantState('Arabic'));
+    expect(html).toContain('<div class="diagnosis" dir="ltr">');
+    expect(dentalHtml('English').html).not.toContain('class="diagnosis"');
+  });
+
+  it('every language has Dr. Elvin Guliyev’s full CV', () => {
+    for (const language of QUOTATION_LANGUAGES) {
+      const doctor = toEditorialDoctor(ELVIN, language);
+      expect(doctor.education, language).toHaveLength(3);
+      expect(doctor.experience, language).toHaveLength(5);
+      expect(doctor.title && doctor.roleInTreatment && doctor.specialization, language).toBeTruthy();
+      const { html } = dentalHtml(language, DEFAULT_EDITORIAL_SETTINGS, implantState(language), ELVIN);
+      expect(html, language).toContain('2016–2021');
+      expect(html, language).not.toMatch(/undefined|NaN/);
+    }
+  });
+});
+
+describe('editorial proposal — bidi details', () => {
+  it('a number range never breaks across lines', () => {
+    const { raw } = dentalHtml('Russian');
+    expect(raw).toContain('2012\u2060–\u20602018');
+  });
+
+  it('Arabic keeps a closing parenthesis and "+ 24" out of the brand run: "(Straumann) + 24"', () => {
+    const { html } = dentalHtml('Arabic', DEFAULT_EDITORIAL_SETTINGS, implantState('Arabic'));
+    expect(html).toContain('(<bdi dir="ltr">Straumann</bdi>) + <bdi dir="ltr">12</bdi>');
+    expect(html).not.toContain('Straumann)');
+  });
+
+  it('Arabic ends a run at "·", so an Arabic travel period and the nights stay apart', () => {
+    const { html } = dentalHtml('Arabic', { ...DEFAULT_EDITORIAL_SETTINGS, travelPeriod: 'فبراير 2027' });
+    expect(html).toContain('فبراير <bdi dir="ltr">2027</bdi> · <bdi dir="ltr">7</bdi> ليالٍ');
   });
 });

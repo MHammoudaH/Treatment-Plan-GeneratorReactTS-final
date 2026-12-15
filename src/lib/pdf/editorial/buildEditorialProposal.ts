@@ -11,7 +11,8 @@ import { HTML_LANG, type QuotationDisplayOptions, type QuotationLanguage, type Q
 import type { PlasticPremiumInput } from '../plastic/generatePlasticPremiumPdf';
 import { translatePlasticItem } from '../plastic/plasticContentTranslations';
 import { heroImageForItem } from '../../../data/plasticImagery';
-import { EDITORIAL_CLINIC, EDITORIAL_DEFAULT_IMAGES } from './clinicFacts';
+import { dentalCaseCategory, dentalHeroPhoto, defaultDentalCases, hotelPhotosForStays } from '../../../data/clinicPhotos';
+import { EDITORIAL_CLINIC } from './clinicFacts';
 import type {
   EditorialDentalPlan,
   EditorialDoctor,
@@ -56,6 +57,17 @@ export function formatTravelMonth(iso: string, language: QuotationLanguage): str
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
+/** The pasted diagnosis with its line breaks kept: Windows line endings normalized, trailing
+ *  spaces and blank lines at either end removed. */
+function cleanDiagnosis(text: string | undefined): string {
+  return (text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .replace(/^\n+|\n+$/g, '');
+}
+
 /** The discount between the engine's two totals, or 0 when the final price is not lower. */
 function discountOf(calculated: number | null | undefined, final: number): number {
   if (calculated === null || calculated === undefined) return 0;
@@ -83,7 +95,10 @@ export interface DentalEditorialOptions {
   settings: EditorialSettings;
   /** Lead doctor for the doctor slide (see `toEditorialDoctor`), or null for "our team". */
   doctor: EditorialDoctor | null;
+  /** Before/after photos the coordinator picked or uploaded; [] = the bundled case matching
+   *  the treatment category. */
   caseImages: string[];
+  /** Hotel photos the coordinator uploaded; [] = the bundled photos of the selected hotel(s). */
   hotelImages: string[];
   coordinatorName: string;
 }
@@ -218,7 +233,10 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
     emax: options.settings.emaxMaterial && (treatment.veneers.quantity > 0 || treatment.crowns.quantity > 0),
   };
 
-  const aesthetic = variant === 'aesthetic';
+  const category = dentalCaseCategory({ implants: dental.implants, bridges: dental.bridges, veneers: dental.veneers, crowns: dental.crowns });
+  const caseImages = options.caseImages.length ? options.caseImages.slice(0, 4) : defaultDentalCases(category);
+  const hero = dentalHeroPhoto(category);
+  const hotels = visitList.flatMap(([, visit]) => (visit.hotel ? [{ id: visit.hotel.id, name: visit.hotel.name }] : []));
   const patientName = language === 'Arabic' ? data.patient.arabicName || data.patient.name : data.patient.name;
 
   return {
@@ -234,11 +252,9 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
     allBariatric: false,
     doctor: options.doctor,
     surgeonName: '',
-    heroImage: { src: aesthetic ? EDITORIAL_DEFAULT_IMAGES.aestheticHero : EDITORIAL_DEFAULT_IMAGES.restorativeHero, focus: 'lower-right' },
-    caseImages: options.caseImages.length
-      ? options.caseImages.slice(0, 4)
-      : [aesthetic ? EDITORIAL_DEFAULT_IMAGES.aestheticCase : EDITORIAL_DEFAULT_IMAGES.restorativeCase],
-    hotelImages: options.hotelImages.slice(0, 4),
+    heroImage: hero ? { src: hero, focus: 'cover' } : { src: caseImages[0] ?? '', focus: 'lower-right' },
+    caseImages,
+    hotelImages: options.hotelImages.length ? options.hotelImages.slice(0, 4) : hotelPhotosForStays(hotels),
     stays,
     transfers,
     lines,
@@ -246,6 +262,7 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
     warrantyYears: treatment.veneers.quantity > 0 ? EDITORIAL_CLINIC.veneerWarrantyYears : null,
     coordinatorName: options.coordinatorName.trim(),
     notes: data.notes?.trim() ?? '',
+    diagnosis: cleanDiagnosis(options.settings.diagnosis),
   };
 }
 
@@ -322,7 +339,7 @@ export function editorialFromPlastic(input: PlasticPremiumInput, options: Plasti
     surgeonName: input.doctorName.trim(),
     heroImage: { src: hero, focus: 'cover' },
     caseImages: gallery.length ? gallery.slice(0, 4) : [hero],
-    hotelImages: options.hotelImages.slice(0, 4),
+    hotelImages: options.hotelImages.length ? options.hotelImages.slice(0, 4) : hotelPhotosForStays(input.hotelName ? [{ name: input.hotelName }] : []),
     stays,
     transfers,
     lines,
@@ -330,5 +347,6 @@ export function editorialFromPlastic(input: PlasticPremiumInput, options: Plasti
     warrantyYears: null,
     coordinatorName: options.coordinatorName.trim(),
     notes: input.coordinatorNote.trim(),
+    diagnosis: cleanDiagnosis(options.settings.diagnosis),
   };
 }

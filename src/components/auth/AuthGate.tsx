@@ -21,7 +21,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="app-shell">
         <header className="app-header">
-          <img src="/assets/logo/Logo-main.png" alt="Duty Clinic" className="app-logo" />
+          <img src="/assets/brand/duty-clinic-logo.png" alt="Duty Clinic" className="app-logo" />
           <div>
             <h1>DutyAI Treatment Plan Generator</h1>
             <p>Coordinator quotation &amp; treatment plan builder</p>

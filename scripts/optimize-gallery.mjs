@@ -1,4 +1,5 @@
-// One-shot: shrink the before-after photos under public/assets/gallery/ to a
+// One-shot: shrink the photos under public/assets/gallery/, public/assets/marketing/dental/
+// and public/assets/hotels/ to a
 // size that makes sense for a print PDF (they render at most ~150mm wide) and is
 // safe to commit. Resizes in place, keeps the file format and name, and only
 // writes back when the result is actually smaller.
@@ -8,12 +9,13 @@
 //
 // Originals stay in your Downloads folder / the source zips.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const GALLERY_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'gallery');
+const ASSETS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets');
+const PHOTO_DIRS = [join(ASSETS_DIR, 'gallery'), join(ASSETS_DIR, 'marketing', 'dental'), join(ASSETS_DIR, 'hotels')];
 const MAX_EDGE = 1280;
 const QUALITY = 76;
 const IMAGE_RE = /\.(jpe?g|png|webp)$/i;
@@ -34,7 +36,7 @@ function encode(pipeline, ext) {
   return pipeline.jpeg({ quality: QUALITY, mozjpeg: true });
 }
 
-const files = walk(GALLERY_DIR);
+const files = PHOTO_DIRS.filter((dir) => existsSync(dir)).flatMap((dir) => walk(dir));
 let before = 0;
 let after = 0;
 let rewritten = 0;

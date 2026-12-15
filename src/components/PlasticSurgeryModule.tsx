@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { editorialFromPlastic } from '../lib/pdf/editorial/buildEditorialProposal';
 import { generateEditorialProposalPdf } from '../lib/pdf/editorial/generateEditorialProposalPdf';
 import { DEFAULT_EDITORIAL_SETTINGS, type EditorialImageKind, type EditorialSettings } from '../lib/pdf/editorial/types';
+import { hotelPhotosForStays } from '../data/clinicPhotos';
 
 interface Props {
   onBack: () => void;
@@ -601,8 +602,12 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
             onAddImages={addEditorialImages}
             onRemoveImage={removeEditorialImage}
             showMaterialToggle={false}
-            caseFallbackHint="Without uploads, the gallery photos matched to the selected procedures are used. Leave the travel period empty to print the travel date's month."
+            bundledCases={Array.from(new Set(selectedItems.flatMap((item) => galleryForItem(item))))}
+            autoCases={combinedGallery(selectedItems).slice(0, 4)}
+            caseCategoryLabel="the selected procedures"
+            autoHotelImages={hotelPhotosForStays(hotelId ? [{ id: hotelId }] : [])}
           />
+          <p className="hint">Leave the travel period empty to print the travel date&apos;s month.</p>
           <SaveToRecordsOption state={recordSave} onChange={setRecordSave} status={recordSaver.status} />
           <div className="wizard-actions">
             <button type="button" className="secondary" onClick={() => setPage(1)}>Back to appointment</button>

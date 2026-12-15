@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Raw clinic downloads kept locally; what the app uses is copied into public/assets/
+DUTY-*/
+/DR UMUT Picture.jpeg
+/DR umut CV.png
+/Dentist_CV_Dr_Elvin_Guliyev.pdf
+/Elvin Guliyev Picture.jpeg

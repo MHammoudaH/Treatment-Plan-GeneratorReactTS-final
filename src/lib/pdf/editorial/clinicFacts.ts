@@ -31,11 +31,6 @@ export const EDITORIAL_CLINIC = {
   },
 } as const;
 
-/** Default photos (the clinic's own before/after work in `public/assets/marketing`) used when
- *  the coordinator has not uploaded any for this patient. */
-export const EDITORIAL_DEFAULT_IMAGES = {
-  aestheticHero: '/assets/marketing/before-after-1.jpg',
-  restorativeHero: '/assets/marketing/before-after-1.jpg',
-  aestheticCase: '/assets/marketing/before-after-4.jpg',
-  restorativeCase: '/assets/marketing/before-after-2.jpg',
-} as const;
+/** The official Duty Clinic logo (public/assets/brand), printed on the cover and the last slide.
+ *  Photos the proposal picks by itself come from `src/data/clinicPhotos.ts`. */
+export const EDITORIAL_LOGO = '/assets/brand/duty-clinic-logo.png';

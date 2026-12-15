@@ -61,6 +61,8 @@ export interface EditorialLabels {
     packagePrice: string;
     period: string;
     priceWithSavings: (final: string, savings: string, original: string) => string;
+    /** Heading of the pasted diagnosis on the cover. */
+    assessment: string;
   };
   plan: {
     veneers: (n: number, emax: boolean) => string;
@@ -83,7 +85,7 @@ export interface EditorialLabels {
     cost: string;
     booking: string;
   };
-  consent: { title: string; protectionLead: string };
+  consent: { title: string; protectionLead: string; diagnosisTitle: string };
   doctor: {
     title: (name: string) => string;
     titleTeam: string;
@@ -93,6 +95,7 @@ export interface EditorialLabels {
     educationLead: string;
     specializationLead: string;
     experienceLead: string;
+    roleLead: string;
     caption: string;
     surgeonLead: string;
     proceduresLead: string;
@@ -321,6 +324,7 @@ const EN: EditorialLabels = {
     packagePrice: 'PACKAGE PRICE',
     period: 'TRAVEL PERIOD',
     priceWithSavings: (final, savings, original) => `${final} (save ${savings} off ${original})`,
+    assessment: 'PRELIMINARY PLAN · CLINICAL ASSESSMENT',
   },
   plan: {
     veneers: (n, emax) => `${n} ${emax ? 'IPS e.max CAD ceramic ' : ''}${s(n, 'veneer', 'veneers')}`,
@@ -343,7 +347,7 @@ const EN: EditorialLabels = {
     cost: '06 / FULL COST BREAKDOWN',
     booking: '06 / BOOKING CONFIRMATION & CANCELLATION',
   },
-  consent: { title: 'Clinical conditions and important clarifications', protectionLead: 'Patient protection:' },
+  consent: { title: 'Clinical conditions and important clarifications', protectionLead: 'Patient protection:', diagnosisTitle: 'Clinical diagnosis & doctor’s assessment' },
   doctor: {
     title: (name) => `Personal treatment management: ${name}`,
     titleTeam: 'Personal treatment management by our medical team',
@@ -353,6 +357,7 @@ const EN: EditorialLabels = {
     educationLead: 'Education:',
     specializationLead: 'Specialization:',
     experienceLead: 'Work experience:',
+    roleLead: 'Role in your treatment:',
     caption: 'Illustrative Duty Clinic clinical case (before / after) — not a guarantee of an identical individual result.',
     surgeonLead: 'Surgeon:',
     proceduresLead: 'Procedures:',
@@ -586,6 +591,7 @@ const RU: EditorialLabels = {
     packagePrice: 'СТОИМОСТЬ ПАКЕТА',
     period: 'ПЕРИОД ПОЕЗДКИ',
     priceWithSavings: (final, savings, original) => `${final} (экономия ${savings} от ${original})`,
+    assessment: 'ПРЕДВАРИТЕЛЬНЫЙ ПЛАН · КЛИНИЧЕСКАЯ ОЦЕНКА',
   },
   plan: {
     veneers: (n, emax) => (emax ? `${russianCount(n, RU_CERAMIC_VENEERS)} IPS e.max CAD` : russianCount(n, RU_VENEERS)),
@@ -608,7 +614,7 @@ const RU: EditorialLabels = {
     cost: '06 / ПОЛНЫЙ РАСЧЁТ СТОИМОСТИ',
     booking: '06 / ПОДТВЕРЖДЕНИЕ БРОНИРОВАНИЯ И ОТМЕНА',
   },
-  consent: { title: 'Клинические условия и важные уточнения', protectionLead: 'Защита пациента:' },
+  consent: { title: 'Клинические условия и важные уточнения', protectionLead: 'Защита пациента:', diagnosisTitle: 'Клинический диагноз и заключение врача' },
   doctor: {
     title: (name) => `Личное ведение лечения: ${name}`,
     titleTeam: 'Личное ведение лечения нашей медицинской командой',
@@ -618,6 +624,7 @@ const RU: EditorialLabels = {
     educationLead: 'Образование:',
     specializationLead: 'Специализация:',
     experienceLead: 'Опыт работы:',
+    roleLead: 'Роль в вашем лечении:',
     caption: 'Иллюстративный клинический пример Duty Clinic (до / после) — не является гарантией идентичного индивидуального результата.',
     surgeonLead: 'Хирург:',
     proceduresLead: 'Операции:',
@@ -851,6 +858,7 @@ const FR: EditorialLabels = {
     packagePrice: 'PRIX DU FORFAIT',
     period: 'PÉRIODE DU SÉJOUR',
     priceWithSavings: (final, savings, original) => `${final} (économie de ${savings} sur ${original})`,
+    assessment: 'PLAN PRÉLIMINAIRE · ÉVALUATION CLINIQUE',
   },
   plan: {
     veneers: (n, emax) => (emax ? `${n} ${s(n, 'facette céramique', 'facettes céramiques')} IPS e.max CAD` : `${n} ${s(n, 'facette', 'facettes')}`),
@@ -873,7 +881,7 @@ const FR: EditorialLabels = {
     cost: '06 / DÉTAIL COMPLET DES COÛTS',
     booking: '06 / CONFIRMATION DE RÉSERVATION ET ANNULATION',
   },
-  consent: { title: 'Conditions cliniques et précisions importantes', protectionLead: 'Protection du patient :' },
+  consent: { title: 'Conditions cliniques et précisions importantes', protectionLead: 'Protection du patient :', diagnosisTitle: 'Diagnostic clinique et avis du médecin' },
   doctor: {
     title: (name) => `Suivi personnel du traitement : ${name}`,
     titleTeam: 'Suivi personnel du traitement par notre équipe médicale',
@@ -883,6 +891,7 @@ const FR: EditorialLabels = {
     educationLead: 'Formation :',
     specializationLead: 'Spécialisation :',
     experienceLead: 'Expérience professionnelle :',
+    roleLead: 'Rôle dans votre traitement :',
     caption: 'Cas clinique illustratif de Duty Clinic (avant / après) — ne garantit pas un résultat individuel identique.',
     surgeonLead: 'Chirurgien :',
     proceduresLead: 'Interventions :',
@@ -1116,6 +1125,7 @@ const IT: EditorialLabels = {
     packagePrice: 'PREZZO DEL PACCHETTO',
     period: 'PERIODO DEL VIAGGIO',
     priceWithSavings: (final, savings, original) => `${final} (risparmio di ${savings} su ${original})`,
+    assessment: 'PIANO PRELIMINARE · VALUTAZIONE CLINICA',
   },
   plan: {
     veneers: (n, emax) => (emax ? `${n} ${s(n, 'faccetta', 'faccette')} in ceramica IPS e.max CAD` : `${n} ${s(n, 'faccetta', 'faccette')}`),
@@ -1138,7 +1148,7 @@ const IT: EditorialLabels = {
     cost: '06 / CALCOLO COMPLETO DEI COSTI',
     booking: '06 / CONFERMA DELLA PRENOTAZIONE E CANCELLAZIONE',
   },
-  consent: { title: 'Condizioni cliniche e chiarimenti importanti', protectionLead: 'Tutela del paziente:' },
+  consent: { title: 'Condizioni cliniche e chiarimenti importanti', protectionLead: 'Tutela del paziente:', diagnosisTitle: 'Diagnosi clinica e valutazione del medico' },
   doctor: {
     title: (name) => `Gestione personale del trattamento: ${name}`,
     titleTeam: 'Gestione personale del trattamento da parte della nostra équipe medica',
@@ -1148,6 +1158,7 @@ const IT: EditorialLabels = {
     educationLead: 'Formazione:',
     specializationLead: 'Specializzazione:',
     experienceLead: 'Esperienza professionale:',
+    roleLead: 'Ruolo nel suo trattamento:',
     caption: 'Caso clinico illustrativo di Duty Clinic (prima / dopo) — non garantisce un risultato individuale identico.',
     surgeonLead: 'Chirurgo:',
     proceduresLead: 'Interventi:',
@@ -1381,6 +1392,7 @@ const ES: EditorialLabels = {
     packagePrice: 'PRECIO DEL PAQUETE',
     period: 'PERIODO DEL VIAJE',
     priceWithSavings: (final, savings, original) => `${final} (ahorro de ${savings} sobre ${original})`,
+    assessment: 'PLAN PRELIMINAR · EVALUACIÓN CLÍNICA',
   },
   plan: {
     veneers: (n, emax) => (emax ? `${n} ${s(n, 'carilla cerámica', 'carillas cerámicas')} IPS e.max CAD` : `${n} ${s(n, 'carilla', 'carillas')}`),
@@ -1403,7 +1415,7 @@ const ES: EditorialLabels = {
     cost: '06 / DESGLOSE COMPLETO DE COSTES',
     booking: '06 / CONFIRMACIÓN DE RESERVA Y CANCELACIÓN',
   },
-  consent: { title: 'Condiciones clínicas y aclaraciones importantes', protectionLead: 'Protección del paciente:' },
+  consent: { title: 'Condiciones clínicas y aclaraciones importantes', protectionLead: 'Protección del paciente:', diagnosisTitle: 'Diagnóstico clínico y valoración del médico' },
   doctor: {
     title: (name) => `Gestión personal del tratamiento: ${name}`,
     titleTeam: 'Gestión personal del tratamiento por nuestro equipo médico',
@@ -1413,6 +1425,7 @@ const ES: EditorialLabels = {
     educationLead: 'Formación:',
     specializationLead: 'Especialización:',
     experienceLead: 'Experiencia profesional:',
+    roleLead: 'Papel en su tratamiento:',
     caption: 'Caso clínico ilustrativo de Duty Clinic (antes / después): no garantiza un resultado individual idéntico.',
     surgeonLead: 'Cirujano:',
     proceduresLead: 'Procedimientos:',
@@ -1646,6 +1659,7 @@ const AR: EditorialLabels = {
     packagePrice: 'سعر الباقة',
     period: 'فترة الرحلة',
     priceWithSavings: (final, savings, original) => `${final} (توفير ${savings} من ${original})`,
+    assessment: 'الخطة المبدئية · التقييم السريري',
   },
   plan: {
     veneers: (n, emax) => (emax ? `${arabicCount(n, AR_CERAMIC_VENEERS)} IPS e.max CAD` : arabicCount(n, AR_VENEERS)),
@@ -1668,7 +1682,7 @@ const AR: EditorialLabels = {
     cost: '06 / التفصيل الكامل للتكلفة',
     booking: '06 / تأكيد الحجز والإلغاء',
   },
-  consent: { title: 'الشروط السريرية وتوضيحات مهمة', protectionLead: 'حماية المريض:' },
+  consent: { title: 'الشروط السريرية وتوضيحات مهمة', protectionLead: 'حماية المريض:', diagnosisTitle: 'التشخيص السريري وتقييم الطبيب' },
   doctor: {
     title: (name) => `متابعة شخصية للعلاج: ${name}`,
     titleTeam: 'متابعة شخصية للعلاج من فريقنا الطبي',
@@ -1678,6 +1692,7 @@ const AR: EditorialLabels = {
     educationLead: 'التعليم:',
     specializationLead: 'التخصص:',
     experienceLead: 'الخبرة المهنية:',
+    roleLead: 'دوره في علاجك:',
     caption: 'حالة سريرية توضيحية من Duty Clinic (قبل / بعد) — لا تضمن نتيجة فردية مطابقة.',
     surgeonLead: 'الجراح:',
     proceduresLead: 'العمليات:',

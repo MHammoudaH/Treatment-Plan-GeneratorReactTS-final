@@ -1,5 +1,6 @@
 import type { QuotationLanguage } from '../lib/pdf/types';
 import type { EditorialDoctor } from '../lib/pdf/editorial/types';
+import { doctorCv, doctorCvProfile } from './doctorProfiles';
 
 /**
  * DutyAI clinical team.
@@ -8,8 +9,8 @@ import type { EditorialDoctor } from '../lib/pdf/editorial/types';
  * (richer education/employment history was found there for Elvin Guliyev and Vail Aksoy
  * than doctors.js's abbreviated fields captured — merged in below, flagged per field).
  *
- * `photoUrl` points at /public/assets/doctors — best-effort matched from the supplied
- * headshot photos; swap the file if a photo needs to be corrected to the right doctor.
+ * `photoUrl` points at /public/assets/doctors. Doctors with a full CV in `doctorProfiles.ts`
+ * (Dr. Umut Yağız, Dr. Dt. Elvin Guliyev) take their portrait and their printed CV from there.
  */
 
 export interface EducationEntry {
@@ -180,7 +181,7 @@ export const DOCTORS: DoctorProfile[] = [
   },
   {
     id: 3,
-    name: 'Elvin Guliyev',
+    name: 'Dr. Dt. Elvin Guliyev',
     clinic: 'Duty Medical',
     specialty: 'Oral, Dental and Maxillofacial Surgery',
     education: [
@@ -228,7 +229,7 @@ export const DOCTORS: DoctorProfile[] = [
       { role: 'Oral and Maxillofacial Surgeon', clinic: 'Attelia Oral and Dental Health Center', location: 'Antalya, Turkey', period: 'September 2022 – April 2023' },
       { role: 'Oral and Maxillofacial Surgeon', clinic: 'Oral and Dental Health Center', location: 'Istanbul, Turkey', period: 'May 2023 – November 2023' },
     ],
-    photoUrl: '/assets/doctors/elvin-guliyev.jpg',
+    photoUrl: '/assets/doctors/dr-elvin-guliyev.jpg',
     source: 'Better by MTA',
     translations: {
       Russian: {
@@ -317,8 +318,8 @@ export const DOCTORS: DoctorProfile[] = [
     },
   },
   {
-    // From the clinic's own editorial proposal (December 2026). No headshot supplied yet —
-    // `photoUrl` stays empty until one is added under /public/assets/doctors.
+    // From the clinic's own editorial proposal and his CV (December 2026); the full localized
+    // CV is in doctorProfiles.ts.
     id: 5,
     name: 'Dr. Umut Yağız',
     clinic: 'Duty Clinic',
@@ -331,8 +332,8 @@ export const DOCTORS: DoctorProfile[] = [
       { role: 'Chief Physician', clinic: 'Özel Avrasyadent', location: '', period: '2018-2020' },
     ],
     treatments: ['Smile design', 'Veneers', 'Aesthetic dentistry', 'Implant prosthetics'],
-    photoUrl: '',
-    source: 'Duty Clinic editorial proposal (December 2026)',
+    photoUrl: '/assets/doctors/dr-umut-yagiz.jpg',
+    source: 'Duty Clinic editorial proposal and CV (December 2026)',
     dossier: {
       education: ['Istanbul University, Faculty of Dentistry (2012–2018)'],
       experience: ['Özel Altındiş (since 2025)', 'Özel Güneşli Erdem (2021–2024)', 'chief physician at Özel Avrasyadent (2018–2020)'],
@@ -399,14 +400,25 @@ function bioFor(doctor: DoctorProfile): string {
 
 /** Adapts a full `DoctorProfile` to the minimal `Doctor` shape the Premium Proposal PDF
  *  generator (`src/lib/pdf/premium`) expects, in `language` — the same `QuotationLanguage`
- *  driving every other string in that PDF (`data.patient.language`). Falls back to the base
- *  English fields when `language` is English, or when this doctor has no translation entry
- *  for the requested language yet (never a blank/missing card). `name` is never translated. */
+ *  driving every other string in that PDF (`data.patient.language`). A doctor with a full CV
+ *  (`doctorProfiles.ts`) prints that CV's title, specialization and portrait; the others fall
+ *  back to the base English fields when `language` is English, or when there is no translation
+ *  entry for the requested language yet (never a blank/missing card). `name` is never translated. */
 export function toPdfDoctor(
   doctor: DoctorProfile,
   language: QuotationLanguage = 'English',
 ): { name: string; specialty: string; photoUrl: string; bio: string; expertise: string[] } {
+  const cv = doctorCv(doctor.id, language);
   const t = language !== 'English' ? doctor.translations?.[language] : undefined;
+  if (cv) {
+    return {
+      name: doctor.name,
+      specialty: cv.title,
+      photoUrl: doctorCvProfile(doctor.id)?.photoUrl ?? doctor.photoUrl,
+      bio: `${capitalize(cv.specialization)}. ${capitalize(cv.roleInTreatment)}.`,
+      expertise: t?.expertise ?? doctor.expertise ?? doctor.treatments,
+    };
+  }
   return {
     name: doctor.name,
     specialty: t?.specialty ?? doctor.specialty,
@@ -416,10 +428,25 @@ export function toPdfDoctor(
   };
 }
 
-/** The doctor dossier printed on the editorial proposal's doctor slide, in `language`: the
- *  pre-written `dossier` lines when there are any, otherwise lines built from the profile
- *  (university/degree/years, clinic/period — proper nouns, so kept as recorded). */
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
+/** The doctor printed on the editorial proposal's doctor slide, in `language`: the full CV from
+ *  `doctorProfiles.ts` when the doctor has one; otherwise the pre-written `dossier` lines, or
+ *  lines built from the profile (university/degree/years, clinic/period — proper nouns, so kept
+ *  as recorded). */
 export function toEditorialDoctor(doctor: DoctorProfile, language: QuotationLanguage = 'English'): EditorialDoctor {
+  const cv = doctorCv(doctor.id, language);
+  if (cv) {
+    return {
+      name: doctor.name,
+      title: cv.title,
+      roleInTreatment: cv.roleInTreatment,
+      photoUrl: doctorCvProfile(doctor.id)?.photoUrl ?? doctor.photoUrl,
+      education: [...cv.education],
+      specialization: cv.specialization,
+      experience: [...cv.experience],
+    };
+  }
   const t = language !== 'English' ? doctor.translations?.[language] : undefined;
   const dossier = t?.dossier ?? doctor.dossier;
   const education =
@@ -436,5 +463,5 @@ export function toEditorialDoctor(doctor: DoctorProfile, language: QuotationLang
         ? [doctor.experience]
         : []);
   const specialization = (t?.expertise ?? doctor.expertise ?? doctor.treatments).slice(0, 4).join(language === 'Arabic' ? '، ' : ', ');
-  return { name: doctor.name, education, specialization, experience };
+  return { name: doctor.name, title: t?.specialty ?? doctor.specialty, roleInTreatment: '', photoUrl: doctor.photoUrl, education, specialization, experience };
 }

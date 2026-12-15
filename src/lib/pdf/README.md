@@ -149,7 +149,20 @@ color values were copied verbatim from each generator's own `<style>` block inst
   (`name`/`specialty`/`photoUrl`/`bio`/`expertise`) — it replaces the legacy hardcoded
   `id → /assets/doctors/*.jpg` lookup table with a direct `photoUrl` field. The real doctors
   data module living elsewhere in the app only needs to produce objects matching this shape.
-- Cover/clinic imagery paths (`/assets/logo/Logo-main.png`, `/assets/patients/0002.jpg`,
-  `/assets/clinic/...png`) are carried over from the legacy source unchanged. They are not yet
-  parameterized — place matching files under the new app's `public/` at those same paths, or
-  revisit this if the asset pipeline moves.
+- Cover/clinic imagery paths (`/assets/brand/duty-clinic-logo.png`, `/assets/patients/0002.jpg`,
+  `/assets/clinic/...png`) live under `public/` at those paths. Every image path a PDF prints goes
+  through `assetUrl()` (`src/lib/assetUrl.ts`), which makes it absolute against the app's origin and
+  `import.meta.env.BASE_URL`, because the print pop-up is an about:blank document. All three
+  proposal PDFs print through `printHtmlDocument()` (`printHtml.ts`), which waits for every image to
+  decode and every font to load before calling `window.print()`.
+- Clinic photos that the 16:9 proposal picks automatically (`src/data/clinicPhotos.ts`):
+  - Dental before/after cases come from `public/assets/marketing/dental/<group>/`. The groups are
+    `smile-makeover` (veneers and crowns), `full-mouth-restoration` (implants and bridges) and
+    `smile-hero` (the priorities slide). The proposal pre-selects `01.jpg` of the matching group.
+  - Hotel photos come from `public/assets/hotels/<hotel>.jpg`, plus `-2.jpg`, `-3.jpg` and so on
+    for more photos of the same hotel. `<hotel>` is the catalog id in `src/data/pricing.ts` (e.g.
+    `ottomans-life-deluxe`) or the hotel name in kebab case (e.g. `ottomans-life-hotel-deluxe`).
+  - Both folders are indexed into `src/data/assetManifest.ts` by `npm run gallery`, which also
+    runs before every build. Run `npm run gallery:optimize` first to shrink new photos.
+- Doctor CVs and portraits printed on the proposals (Dr. Umut Yağız, Dr. Dt. Elvin Guliyev) are
+  in `src/data/doctorProfiles.ts`, in all six languages.

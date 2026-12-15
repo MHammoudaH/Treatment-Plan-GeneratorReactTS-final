@@ -16,6 +16,8 @@
  * Wire it to a button's `onClick`.
  */
 import { HTML_LANG, type QuotationLanguage } from '../types';
+import { assetUrl } from '../../assetUrl';
+import { printHtmlDocument } from '../printHtml';
 import { translatePlasticItem } from './plasticContentTranslations';
 import { formatStayCount, ltrRange } from '../plurals';
 import type { PlasticSurgeryItem } from '../../../data/plasticSurgery';
@@ -452,7 +454,7 @@ export function generatePlasticPremiumHtml(input: PlasticPremiumInput): string {
     ${
       input.gallery.length
         ? `<div class="gallery-grid">${input.gallery
-            .map((src) => `<img src="${esc(src)}" alt="${esc(labels.beforeAfter)}">`)
+            .map((src) => `<img src="${esc(assetUrl(src))}" alt="${esc(labels.beforeAfter)}">`)
             .join('')}</div>`
         : `<div class="fact-box"><p>${esc(labels.galleryOnRequest)}</p></div>`
     }
@@ -536,7 +538,7 @@ ${RTL_CSS}
 <section class="page cover">
   <div class="cover-content">
     <div>
-      <div class="logo-card"><img src="/assets/logo/Logo-main.png" alt="Duty Clinic"></div>
+      <div class="logo-card"><img src="${assetUrl('/assets/brand/duty-clinic-logo.png')}" alt="Duty Clinic"></div>
       <div class="cover-rule"></div>
       <div class="eyebrow">Duty Clinic Istanbul</div>
       <h1>${esc(labels.proposal)}</h1>
@@ -573,7 +575,7 @@ ${galleryPage}
 
 <section class="page closing">
   <div class="closing-inner">
-    <div class="logo-card"><img src="/assets/logo/Logo-main.png" alt="Duty Clinic"></div>
+    <div class="logo-card"><img src="${assetUrl('/assets/brand/duty-clinic-logo.png')}" alt="Duty Clinic"></div>
     <h2>${esc(labels.closing)}</h2>
     <p>Duty Clinic Istanbul<br>${esc(labels.closingTagline)}</p>
     <div class="important">
@@ -591,39 +593,5 @@ ${galleryPage}
 /** Renders, opens and prints the Premium Proposal for `input` (waits for images). */
 export function generatePlasticPremiumPdf(input: PlasticPremiumInput): void {
   const html = generatePlasticPremiumHtml(input);
-  const printWindow = window.open('', '_blank');
-
-  if (!printWindow) {
-    alert('Please allow pop-ups for DutyAI to generate the Premium Proposal.');
-    return;
-  }
-
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-
-  const printWhenReady = (): void => {
-    const images = Array.from(printWindow.document.images || []);
-    const waitForImages = images.map((image) =>
-      image.complete
-        ? Promise.resolve()
-        : new Promise<void>((resolve) => {
-            image.addEventListener('load', () => resolve(), { once: true });
-            image.addEventListener('error', () => resolve(), { once: true });
-          }),
-    );
-
-    Promise.all(waitForImages).then(() => {
-      setTimeout(() => {
-        printWindow.focus();
-        printWindow.print();
-      }, 250);
-    });
-  };
-
-  if (printWindow.document.readyState === 'complete') {
-    printWhenReady();
-  } else {
-    printWindow.addEventListener('load', printWhenReady, { once: true });
-  }
+  printHtmlDocument(html, 'Please allow pop-ups for DutyAI to generate the Premium Proposal.');
 }

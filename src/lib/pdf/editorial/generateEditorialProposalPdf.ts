@@ -15,7 +15,9 @@ import { HTML_LANG } from '../types';
 import { formatStayCount } from '../plurals';
 import { translateOrigin, withOrigin } from '../originLabels';
 import { translateProcedureName, translateProductName } from '../contentTranslations';
-import { EDITORIAL_CLINIC } from './clinicFacts';
+import { assetUrl } from '../../assetUrl';
+import { printHtmlDocument } from '../printHtml';
+import { EDITORIAL_CLINIC, EDITORIAL_LOGO } from './clinicFacts';
 import { getEditorialLabels, type EditorialLabels, type LeadText } from './labels';
 import type { EditorialLine, EditorialProposal } from './types';
 
@@ -32,16 +34,36 @@ function esc(value: unknown): string {
  *  signs. */
 const LATIN = 'A-Za-z0-9€$£\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F';
 /** A run of Latin text, digits and the punctuation between them: brand and hotel names, prices,
- *  measurements, license numbers, phone numbers. */
-const LATIN_RUN = new RegExp(`[${LATIN}](?:[${LATIN}.,:;'’&+×\\-–/()#№★·\\u00a0 ]*[${LATIN})+%])?`, 'g');
+ *  measurements, license numbers, phone numbers. "·" separates items, so it ends a run
+ *  ("فبراير 2027 · 7 ليالٍ" keeps the year and the nights apart). */
+const LATIN_RUN = new RegExp(`[${LATIN}](?:[${LATIN}.,:;'’&+×\\-–/()#№★\\u00a0 ]*[${LATIN})+%])?`, 'g');
 
-const count = (text: string, char: string) => text.split(char).length - 1;
+/** Trailing separators left when a run is cut short. */
+const TRAILING_SEPARATORS = /[\s\u00a0.,:;·+\-–/]+$/;
+
+/** The part of a Latin run whose parentheses pair up inside it: the run stops before a ")" that
+ *  closes a "(" outside it, and before a "(" that it does not close. "Straumann) + 24" becomes
+ *  "Straumann", so the parenthesis stays in the right-to-left text and mirrors correctly. */
+function balancedRun(run: string): string {
+  const open: number[] = [];
+  for (let i = 0; i < run.length; i++) {
+    if (run[i] === '(') open.push(i);
+    else if (run[i] === ')') {
+      if (!open.length) return run.slice(0, i).replace(TRAILING_SEPARATORS, '');
+      open.pop();
+    }
+  }
+  return open.length ? run.slice(0, open[0]).replace(TRAILING_SEPARATORS, '') : run;
+}
+
+/** Word joiners around the dash of a number range ("2009–2014"), so a line never breaks inside it. */
+const keepRanges = (html: string): string => html.replace(/(\d)–(?=\d)/g, '$1\u2060–\u2060');
 
 /** Escapes text; in Arabic, also isolates every Latin/number run left to right so prices,
  *  ranges and brand names never flip or scramble inside right-to-left text. A parenthesis
  *  whose partner lies outside the run stays outside it, so the right-to-left text mirrors it. */
 function textFor(rtl: boolean): (value: string) => string {
-  if (!rtl) return (value) => esc(value);
+  if (!rtl) return (value) => keepRanges(esc(value));
   return (value) => {
     const text = String(value ?? '');
     const pattern = new RegExp(LATIN_RUN.source, 'g');
@@ -49,9 +71,7 @@ function textFor(rtl: boolean): (value: string) => string {
     let last = 0;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(text))) {
-      let run = match[0];
-      if (count(run, '(') > count(run, ')')) run = run.slice(0, run.lastIndexOf('(')).replace(/[\s .,:;·\-–/]+$/, '');
-      while (run.endsWith(')') && count(run, '(') < count(run, ')')) run = run.slice(0, -1);
+      const run = balancedRun(match[0]);
       if (!run) {
         pattern.lastIndex = match.index + 1;
         continue;
@@ -60,12 +80,26 @@ function textFor(rtl: boolean): (value: string) => string {
       last = match.index + run.length;
       pattern.lastIndex = last;
     }
-    return out + esc(text.slice(last));
+    return keepRanges(out + esc(text.slice(last)));
   };
 }
 
 /** A formatted amount, always isolated left to right. */
 const amount = (value: string): string => `<bdi dir="ltr">${esc(value)}</bdi>`;
+
+/** An image `src`: bundled files as absolute URLs (the pop-up document is about:blank), uploads
+ *  (data URLs) unchanged. */
+const src = (path: string): string => esc(assetUrl(path));
+
+const ARABIC_SCRIPT = /[\u0600-\u06FF]/;
+
+/** The doctor's pasted diagnosis, line breaks kept. Its direction follows its own script, not the
+ *  proposal's language: Arabic notes are right to left with every number and Latin run isolated
+ *  left to right (so "27", "13", "2-3" never flip); other notes are left to right. */
+function diagnosisHtml(text: string, className: string): string {
+  const arabic = ARABIC_SCRIPT.test(text);
+  return `<div class="${className}" dir="${arabic ? 'rtl' : 'ltr'}">${textFor(arabic)(text)}</div>`;
+}
 
 const CROWN_SVG =
   '<svg viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M2 5.5l5.2 4.3L12 2.5l4.8 7.3L22 5.5l-2.2 10H4.2z"/><rect fill="currentColor" x="4.2" y="16.6" width="15.6" height="2.2" rx=".8"/></svg>';
@@ -138,11 +172,37 @@ const CSS = `
   .note strong { color: var(--ink); }
 
   /* 01 cover */
-  .cover-top { display: flex; justify-content: space-between; align-items: center; }
-  .brand { display: flex; align-items: center; gap: 12px; font-family: var(--serif); font-weight: 700; font-size: 16pt; letter-spacing: .18em; color: #fff; direction: ltr; }
-  .brand svg { width: 26px; height: 22px; color: var(--gold); flex: none; }
-  .brand.small { font-size: 11pt; color: var(--gold); }
-  .brand.small svg { width: 22px; height: 18px; }
+  /* Cover header: the official logo centred, the city and travel period centred beneath it. */
+  .cover-top { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 9px; }
+  .logo { display: block; height: 50px; width: auto; }
+  .logo.small { height: 40px; }
+  /* The logo sits bottom-right on the last slide in every language. */
+  .footer { direction: ltr; }
+  html[dir="rtl"] .footer > div:first-child { direction: rtl; }
+  /* The logo's own shape in one colour (CSS mask over the official file, see .logo-mask below). */
+  .logo-mask { display: block; aspect-ratio: 600 / 293; }
+  /* Brand signature on the light slides 02–10: bottom-left (bottom-right in Arabic), in the
+     bottom margin, so a slide shared on its own still carries the clinic's name. */
+  .slide-mark { position: absolute; bottom: 7mm; left: 22mm; display: flex; align-items: center; gap: 8px; opacity: .55; direction: ltr; }
+  html[dir="rtl"] .slide-mark { left: auto; right: 22mm; }
+  .slide-mark .logo-mask { height: 15px; background: var(--muted); }
+  .slide-mark span { font-size: 7.5pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .price-card .logo-mask { height: 22px; margin: 0 auto 14px; background: var(--gold); }
+  .assessment { margin-top: 7mm; max-width: 72%; border-inline-start: 2.5px solid var(--gold); padding: 2mm 0; padding-inline-start: 6mm; }
+  .assessment span { display: block; font-size: 9pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+  .diagnosis { white-space: pre-line; unicode-bidi: plaintext; text-align: start; }
+  .assessment .diagnosis { font-size: 12pt; line-height: 1.5; color: #fff; max-height: 40mm; overflow: hidden; }
+  .cover.with-dx h1 { font-size: 34pt; }
+  .cover.with-dx .sub { font-size: 12.5pt; margin-top: 12px; }
+  .dx-card { background: #fff; border: 1px solid var(--line); border-inline-start: 4px solid var(--teal); border-radius: 16px; padding: 16px 24px; }
+  .dx-card .eyebrow { margin-bottom: 6px; }
+  .dx-card .diagnosis { font-size: 11.5pt; line-height: 1.5; color: var(--ink); max-height: 34mm; overflow: hidden; }
+  .with-dx .card { padding: 20px 26px; }
+  .with-dx .card p { font-size: 10.5pt; line-height: 1.5; }
+  .with-dx .big { font-size: 21pt; margin-bottom: 10px; }
+  .with-dx .big.sm { font-size: 16pt; }
+  .with-dx .big.xs { font-size: 12.5pt; }
+  .with-dx .banner { padding: 14px 24px; font-size: 10.5pt; }
   .cover-meta { font-size: 9.5pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
   .cover-hero { flex: 1; display: flex; flex-direction: column; justify-content: center; }
   .badge { font-size: 9.5pt; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
@@ -168,6 +228,13 @@ const CSS = `
   /* 04 doctor */
   .dossier h2 { font-size: 15pt; font-weight: 700; color: var(--ink); line-height: 1.3; margin-bottom: 14px; }
   .dossier .item { font-size: 11.5pt; }
+  .dossier-head { display: flex; align-items: center; gap: 6mm; margin-bottom: 14px; }
+  .dossier-head h2 { margin-bottom: 4px; }
+  .portrait { flex: none; width: 30mm; height: 36mm; border-radius: 16px; overflow: hidden; background: var(--card); position: relative; }
+  .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+  .doctor-title { font-size: 10.5pt; font-weight: 600; letter-spacing: .04em; color: var(--teal); line-height: 1.4; }
+  .dossier.compact .item { font-size: 10pt; line-height: 1.42; margin-bottom: 9px; }
+  .dossier.compact .portrait { width: 26mm; height: 31mm; }
 
   /* tables */
   .table-wrap { border-radius: 16px; overflow: hidden; }
@@ -237,7 +304,8 @@ const CSS = `
   .footer .meta { font-size: 9.5pt; color: #8E9BAE; margin-top: 4px; }
 
   /* Arabic: no letter-spacing (it breaks the joined script) */
-  html[lang="ar"] .tag, html[lang="ar"] .badge, html[lang="ar"] .eyebrow, html[lang="ar"] .kpis span, html[lang="ar"] .cover-meta { letter-spacing: 0; }
+  html[lang="ar"] .tag, html[lang="ar"] .badge, html[lang="ar"] .eyebrow, html[lang="ar"] .kpis span, html[lang="ar"] .cover-meta, html[lang="ar"] .assessment span, html[lang="ar"] .doctor-title { letter-spacing: 0; }
+  .diagnosis[dir="rtl"] { font-family: 'Cairo', 'Amiri', 'Tajawal', Arial, sans-serif; line-height: 1.75; }
   html[lang="ar"] .item, html[lang="ar"] .card p, html[lang="ar"] .term p { line-height: 1.7; }
 `;
 
@@ -257,7 +325,7 @@ function mediaHtml(images: string[], heightMm: number): string {
   const cols = count === 1 ? 1 : 2;
   const rows = count <= 2 ? 1 : 2;
   const cells = list
-    .map((src, i) => `<div class="cell"${count === 3 && i === 0 ? ' style="grid-row: span 2"' : ''}><img src="${esc(src)}" alt=""></div>`)
+    .map((image, i) => `<div class="cell"${count === 3 && i === 0 ? ' style="grid-row: span 2"' : ''}><img src="${src(image)}" alt=""></div>`)
     .join('');
   return `<div class="media${count === 1 ? ' single' : ''}" style="height:${heightMm}mm;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${cells}</div>`;
 }
@@ -351,9 +419,9 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   ];
   if (periodValue) kpis.push([L.cover.period, periodValue]);
   const slide01 = `
-<section class="slide dark cover">
+<section class="slide dark cover${p.diagnosis ? ' with-dx' : ''}">
   <div class="cover-top">
-    <div class="brand">${CROWN_SVG}<span>DUTY CLINIC</span></div>
+    <img class="logo" src="${src(EDITORIAL_LOGO)}" alt="Duty Clinic">
     <div class="cover-meta">${t([L.cover.city, period].filter(Boolean).join(' · '))}</div>
   </div>
   <div class="cover-hero">
@@ -361,6 +429,7 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
     <div class="rule"></div>
     <h1>${t(title)}</h1>
     <p class="sub">${t(V.subtitle(festive))}</p>
+    ${p.diagnosis ? `<div class="assessment"><span>${t(L.cover.assessment)}</span>${diagnosisHtml(p.diagnosis, 'diagnosis')}</div>` : ''}
   </div>
   <div class="kpis${kpis.length === 2 ? ' two' : ''}">
     ${kpis.map(([k, v]) => `<div><span>${t(k)}</span><strong>${t(v)}</strong></div>`).join('')}
@@ -373,7 +442,7 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   ${head(V.prioritiesTitle, L.eyebrows.priorities)}
   <div class="body">
     <div class="split" style="grid-template-columns: 42% 54%">
-      <div class="photo ${p.heroImage.focus}" style="height:118mm"><img src="${esc(p.heroImage.src)}" alt=""></div>
+      <div class="photo ${p.heroImage.focus}" style="height:118mm"><img src="${src(p.heroImage.src)}" alt=""></div>
       <div>
         <p class="lead">${t(V.prioritiesLead)}</p>
         ${V.priorities.map((x: LeadText) => item(x.lead, x.body)).join('')}
@@ -387,7 +456,8 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   const slide03 = `
 <section class="slide">
   ${head(L.consent.title, L.eyebrows.consent)}
-  <div class="body">
+  <div class="body${p.diagnosis ? ' with-dx' : ''}">
+    ${p.diagnosis ? `<div class="dx-card"><div class="eyebrow">${t(L.consent.diagnosisTitle)}</div>${diagnosisHtml(p.diagnosis, 'diagnosis')}</div>` : ''}
     <div class="grid-2">
       <div class="card">
         <div class="eyebrow">${t(V.materialEyebrow)}</div>
@@ -407,16 +477,26 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   // ---- 04 doctor & before/after ---------------------------------------------------------
   const leadName = p.module === 'plastic' ? p.surgeonName : (p.doctor?.name ?? '');
   const doctorRows: string[] = [];
+  const doctor = p.module === 'dental' ? p.doctor : null;
+  const entries = (list: string[]) => `${list.join(rtl ? '؛ ' : '; ')}.`;
   if (p.module === 'plastic') {
     doctorRows.push(item(L.doctor.surgeonLead, p.surgeonName || L.doctor.pending));
     doctorRows.push(item(L.doctor.executionLead, V.execution));
     doctorRows.push(item(L.doctor.proceduresLead, sentence(p.procedures.map((x) => x.name))));
   } else {
+    if (doctor?.roleInTreatment) doctorRows.push(item(L.doctor.roleLead, `${doctor.roleInTreatment}.`));
     doctorRows.push(item(L.doctor.executionLead, V.execution));
-    if (p.doctor?.education.length) doctorRows.push(item(L.doctor.educationLead, sentence(p.doctor.education)));
-    if (p.doctor?.specialization) doctorRows.push(item(L.doctor.specializationLead, `${p.doctor.specialization}.`));
-    if (p.doctor?.experience.length) doctorRows.push(item(L.doctor.experienceLead, sentence(p.doctor.experience)));
+    if (doctor?.education.length) doctorRows.push(item(L.doctor.educationLead, entries(doctor.education)));
+    if (doctor?.specialization) doctorRows.push(item(L.doctor.specializationLead, `${doctor.specialization}.`));
+    if (doctor?.experience.length) doctorRows.push(item(L.doctor.experienceLead, entries(doctor.experience)));
   }
+  const dossierLength = doctor
+    ? [doctor.roleInTreatment, V.execution, doctor.specialization, ...doctor.education, ...doctor.experience].join('').length
+    : 0;
+  const dossierTitle = `<h2>${t(leadName ? L.doctor.dossier(leadName) : L.doctor.team)}</h2>`;
+  const dossierHead = doctor?.photoUrl
+    ? `<div class="dossier-head"><div class="portrait"><img src="${src(doctor.photoUrl)}" alt=""></div><div>${dossierTitle}${doctor.title ? `<div class="doctor-title">${t(doctor.title)}</div>` : ''}</div></div>`
+    : `${dossierTitle}${doctor?.title ? `<div class="doctor-title" style="margin:-8px 0 14px">${t(doctor.title)}</div>` : ''}`;
   const slide04 = `
 <section class="slide">
   ${head(leadName ? L.doctor.title(leadName) : L.doctor.titleTeam, p.module === 'plastic' ? L.eyebrows.surgeon : L.eyebrows.doctor)}
@@ -426,8 +506,8 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
         ${mediaHtml(p.caseImages, 92)}
         <p class="caption">${t(L.doctor.caption)}</p>
       </div>
-      <div class="dossier">
-        <h2>${t(leadName ? L.doctor.dossier(leadName) : L.doctor.team)}</h2>
+      <div class="dossier${dossierLength > 520 ? ' compact' : ''}">
+        ${dossierHead}
         ${doctorRows.join('')}
       </div>
     </div>
@@ -569,7 +649,7 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   if (p.hotelImages.length > 1) {
     const thumbs = p.hotelImages.slice(1, 4);
     hotelMedia = `${mediaHtml([p.hotelImages[0]], 88)}<div class="thumbs" style="grid-template-columns:repeat(${thumbs.length},1fr)">${thumbs
-      .map((src) => `<div class="cell"><img src="${esc(src)}" alt=""></div>`)
+      .map((image) => `<div class="cell"><img src="${src(image)}" alt=""></div>`)
       .join('')}</div>`;
   } else if (p.hotelImages.length === 1) {
     hotelMedia = mediaHtml(p.hotelImages, 115);
@@ -633,6 +713,7 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
         <p class="caption">${t(p.variant === 'aesthetic' ? L.cost.captionMockup : L.cost.caption)}</p>
       </div>
       <div class="price-card">
+        <div class="logo-mask" role="img" aria-label="Duty Clinic"></div>
         <div class="eyebrow">${t(p.price.savings ? offer.priceCard : L.cost.packagePrice)}</div>
         <div class="amount">${amount(p.price.final)}</div>
         ${p.price.savings ? `<div class="save">${t(L.cost.savings(p.price.savings))}</div>` : ''}
@@ -664,9 +745,14 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
       <div class="who">${t(p.coordinatorName ? L.booking.regards(p.coordinatorName) : 'Duty Clinic Istanbul')}</div>
       <div class="meta">${t(footerMeta)}</div>
     </div>
-    <div class="brand small">${CROWN_SVG}<span>DUTY CLINIC</span></div>
+    <img class="logo small" src="${src(EDITORIAL_LOGO)}" alt="Duty Clinic">
   </div>
 </section>`;
+
+  // The light slides 02–10 each end with the brand signature.
+  const mark = `<div class="slide-mark"><div class="logo-mask"></div><span>Duty Clinic Istanbul</span></div>`;
+  const withMark = (slide: string) => slide.replace(/<\/section>\s*$/, `  ${mark}\n</section>`);
+  const logoCss = JSON.stringify(assetUrl(EDITORIAL_LOGO));
 
   const fonts = rtl ? FONTS.arabic : FONTS.latin;
   return `<!DOCTYPE html>
@@ -677,41 +763,14 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${fonts}">
-<style>${CSS}</style>
+<style>${CSS}
+  .logo-mask { -webkit-mask: url(${logoCss}) center / contain no-repeat; mask: url(${logoCss}) center / contain no-repeat; }
+</style>
 </head>
 <body>
-${slide01}${slide02}${slide03}${slide04}${slide05}${slide06}${slide07}${slide08}${slide09}${slide10}${slide11}
+${slide01}${[slide02, slide03, slide04, slide05, slide06, slide07, slide08, slide09, slide10].map(withMark).join('')}${slide11}
 </body>
 </html>`;
-}
-
-/** Waits until every image is decoded and every web font has loaded (capped at `timeoutMs`,
- *  so an offline font server or a broken image never blocks printing). */
-async function waitForAssets(win: Window, timeoutMs = 12000): Promise<void> {
-  const images = Array.from(win.document.images);
-  const decoded = Promise.all(
-    images.map(
-      (img) =>
-        new Promise<void>((resolve) => {
-          const decode = () => {
-            img.decode().then(
-              () => resolve(),
-              () => resolve(),
-            );
-          };
-          if (img.complete) {
-            if (img.naturalWidth > 0) decode();
-            else resolve();
-            return;
-          }
-          img.addEventListener('load', decode, { once: true });
-          img.addEventListener('error', () => resolve(), { once: true });
-        }),
-    ),
-  );
-  const fonts = win.document.fonts ? win.document.fonts.ready.then(() => undefined) : Promise.resolve();
-  await Promise.race([Promise.all([decoded, fonts]), new Promise<void>((resolve) => win.setTimeout(resolve, timeoutMs))]);
-  await new Promise<void>((resolve) => win.setTimeout(resolve, 150));
 }
 
 /**
@@ -719,22 +778,5 @@ async function waitForAssets(win: Window, timeoutMs = 12000): Promise<void> {
  * clinic photos are decoded) and font, then prints. Call it from a button's `onClick`.
  */
 export function generateEditorialProposalPdf(proposal: EditorialProposal): void {
-  const html = generateEditorialProposalHtml(proposal);
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    alert('Please allow pop-ups for DutyAI to generate the proposal.');
-    return;
-  }
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-
-  const printWhenReady = () => {
-    void waitForAssets(printWindow).then(() => {
-      printWindow.focus();
-      printWindow.print();
-    });
-  };
-  if (printWindow.document.readyState === 'complete') printWhenReady();
-  else printWindow.addEventListener('load', printWhenReady, { once: true });
+  printHtmlDocument(generateEditorialProposalHtml(proposal), 'Please allow pop-ups for DutyAI to generate the proposal.');
 }

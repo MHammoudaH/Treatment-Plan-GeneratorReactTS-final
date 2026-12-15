@@ -15,6 +15,7 @@ import { SaveToRecordsOption } from '../records/SaveToRecordsOption';
 import { EditorialProposalFields } from '../EditorialProposalFields';
 import { editorialFromDental } from '../../lib/pdf/editorial/buildEditorialProposal';
 import { generateEditorialProposalPdf } from '../../lib/pdf/editorial/generateEditorialProposalPdf';
+import { dentalCaseCategory, dentalCasePhotos, defaultDentalCases, hotelPhotosForStays } from '../../data/clinicPhotos';
 
 export function Step4Confirm() {
   const { state, dispatch } = useQuotation();
@@ -26,6 +27,18 @@ export function Step4Confirm() {
   const hasPhotos = state.patientPhotos.length > 0;
   const setRecordSave = (recordSave: RecordSaveState) => dispatch({ type: 'SET_RECORD_SAVE', recordSave });
   const recordSaver = useRecordSaver(state.recordSave, setRecordSave);
+
+  // Clinic photos the 16:9 proposal picks by itself for the presented option: before/after cases
+  // for its treatment category, and the photos of its hotel(s).
+  const presented = state.options[Math.min(proposalOptionIndex, state.options.length - 1)];
+  const caseCategory = dentalCaseCategory({
+    implants: presented?.implant.count ?? 0,
+    bridges: presented?.bridge.count ?? 0,
+    veneers: presented?.veneer.count ?? 0,
+    crowns: presented?.crown.count ?? 0,
+  });
+  const presentedVisits = presented ? (presented.visits === 2 && presented.visit2 ? [presented.visit1, presented.visit2] : [presented.visit1]) : [];
+  const autoHotelImages = hotelPhotosForStays(presentedVisits.map((visit) => ({ id: visit.hotel.hotelId })));
 
   function handleSimplePdf() {
     const pdfData = buildQuotationPdfData(state);
@@ -191,7 +204,11 @@ export function Step4Confirm() {
         onAddImages={(kind, images) => dispatch({ type: 'ADD_EDITORIAL_IMAGES', kind, images })}
         onRemoveImage={(kind, index) => dispatch({ type: 'REMOVE_EDITORIAL_IMAGE', kind, index })}
         showMaterialToggle
-        caseFallbackHint="Without uploads, one of the clinic's own before/after cases is used."
+        bundledCases={dentalCasePhotos(caseCategory)}
+        autoCases={defaultDentalCases(caseCategory)}
+        caseCategoryLabel={caseCategory === 'implants' ? 'implants / full-mouth restoration' : caseCategory}
+        autoHotelImages={autoHotelImages}
+        diagnosisSuggestion={state.diagnosis.editedText || state.diagnosis.rawText}
       />
 
       <SaveToRecordsOption state={state.recordSave} onChange={setRecordSave} status={recordSaver.status} />
