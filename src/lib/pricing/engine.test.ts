@@ -452,6 +452,7 @@ describe('cloneOptionForNewOption', () => {
         overrideTotal: null,
       },
       flightTicket: { amount: 650 },
+      packageDiscount: { mode: 'none', percent: null, amount: null, roundTo: 1 },
     };
   }
 
@@ -809,5 +810,63 @@ describe('veneers', () => {
   it('veneers are no longer offered as a crown material', () => {
     expect(PRICING.crowns.some((c) => c.id === 'veneers')).toBe(false);
     expect(PRICING.veneers.map((v) => v.id)).toEqual(['veneers']);
+  });
+});
+
+describe('package discount', () => {
+  /** Two visits priced at exactly 2 500 + 1 495 = 3 995 (crowns only, manual unit prices). */
+  function twoVisitOption(packageDiscount: OptionInput['packageDiscount']): OptionInput {
+    return baseOption({
+      visits: 2,
+      implant: { itemId: null, count: 0, markupPercent: 0, finalUnitPriceOverride: null },
+      crown: { itemId: null, count: 2, markupPercent: 0, finalUnitPriceOverride: 2000 },
+      visit1CrownCount: 1,
+      visit1: { ...emptyVisitInput(), overrideTotal: 2500 },
+      visit2: { ...emptyVisitInput(), overrideTotal: 1495 },
+      flightTicket: { amount: 600 },
+      packageDiscount,
+    });
+  }
+
+  it('no discount by default: totals are unchanged', () => {
+    const result = calculateOption(twoVisitOption({ mode: 'none', percent: 10, amount: null, roundTo: 100 }), 'EUR', 1);
+    expect(result.totals.finalTotal).toBe(3995 + 600);
+    expect(result.totals.packageDiscount).toBeNull();
+  });
+
+  it('a percentage comes off the visits (not the flight ticket) and is shared across the visits', () => {
+    const result = calculateOption(twoVisitOption({ mode: 'percent', percent: 10, amount: null, roundTo: 1 }), 'EUR', 1);
+    // 10% of 3 995 = 399.5 → price 3 595.5 rounded down to 3 595.
+    expect(result.totals.packageDiscount).toEqual({ base: 3995, discount: 400, final: 3595, percent: 10 });
+    expect(result.visits.visit1.finalTotal + (result.visits.visit2?.finalTotal ?? 0)).toBeCloseTo(3595, 2);
+    expect(result.visits.visit1.packageDiscount).toBeCloseTo(250.31, 2);
+    expect(result.totals.finalTotal).toBe(3595 + 600);
+    expect(result.totals.calculatedTotal).toBe(4000 + 600);
+  });
+
+  it('rounding down to 50 / 100 gives a clean price and never a smaller saving', () => {
+    const by50 = calculateOption(twoVisitOption({ mode: 'percent', percent: 10, amount: null, roundTo: 50 }), 'EUR', 1);
+    expect(by50.totals.packageDiscount?.final).toBe(3550);
+    const by100 = calculateOption(twoVisitOption({ mode: 'percent', percent: 10, amount: null, roundTo: 100 }), 'EUR', 1);
+    expect(by100.totals.packageDiscount?.final).toBe(3500);
+    expect(by100.totals.packageDiscount?.discount).toBe(495);
+  });
+
+  it('a fixed amount off, capped at the package', () => {
+    const result = calculateOption(twoVisitOption({ mode: 'amount', percent: null, amount: 300, roundTo: 1 }), 'EUR', 1);
+    expect(result.totals.packageDiscount).toEqual({ base: 3995, discount: 300, final: 3695, percent: null });
+    const capped = calculateOption(twoVisitOption({ mode: 'amount', percent: null, amount: 99999, roundTo: 1 }), 'EUR', 1);
+    expect(capped.totals.packageDiscount?.final).toBe(0);
+  });
+
+  it('a typo like 100% is capped at 50%', () => {
+    const result = calculateOption(twoVisitOption({ mode: 'percent', percent: 100, amount: null, roundTo: 1 }), 'EUR', 1);
+    expect(result.totals.packageDiscount?.percent).toBe(50);
+    expect(result.totals.packageDiscount?.final).toBe(1997);
+  });
+
+  it('a new option copies the offer', () => {
+    const source = twoVisitOption({ mode: 'percent', percent: 15, amount: null, roundTo: 10 });
+    expect(cloneOptionForNewOption(source, 'b', 'B').packageDiscount).toEqual({ mode: 'percent', percent: 15, amount: null, roundTo: 10 });
   });
 });

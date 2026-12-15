@@ -173,8 +173,11 @@ export interface QuotationVisit {
    *  null when not set. Per-visit — there is no whole-option override. When set, it
    *  REPLACES `calculatedTotal` outright (never added/subtracted/scaled). */
   overrideTotal: number | null;
-  /** `overrideTotal ?? calculatedTotal` — the authoritative amount for this visit. Every
-   *  renderer (UI and PDF) must print this, never `calculatedTotal`, when the two differ. */
+  /** This visit's share of the option's package discount (absent or 0 when none). */
+  packageDiscount?: number;
+  /** `(overrideTotal ?? calculatedTotal) - packageDiscount` — the authoritative amount for this
+   *  visit. Every renderer (UI and PDF) must print this, never `calculatedTotal`, when the two
+   *  differ. */
   finalTotal: number;
 }
 
@@ -206,6 +209,9 @@ export interface QuotationOptionTotals {
   finalTotal: number;
   /** Alias of `finalTotal`. Grand total for the option — the number the PDF prints as the option's price. */
   total: number;
+  /** The coordinator's package discount, already included in the visits' final totals
+   *  (absent or null when none). `base` is the visits' total before it. */
+  packageDiscount?: { base: number; discount: number; final: number; percent: number | null } | null;
 }
 
 /**

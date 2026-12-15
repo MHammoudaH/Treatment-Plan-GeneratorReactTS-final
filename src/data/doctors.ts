@@ -3,15 +3,23 @@ import type { EditorialDoctor } from '../lib/pdf/editorial/types';
 import { doctorCv, doctorCvProfile } from './doctorProfiles';
 
 /**
- * DutyAI clinical team.
- * Ported from the legacy `assets/doctors/doctors.js`, cross-checked against and enriched
- * with the "Better by MTA" doctor-profile PDFs supplied alongside the legacy codebase
- * (richer education/employment history was found there for Elvin Guliyev and Vail Aksoy
- * than doctors.js's abbreviated fields captured — merged in below, flagged per field).
+ * The clinic's dental doctors printed on the proposals: Dr. Umut Yağız and Dr. Dt. Elvin
+ * Guliyev. Each takes his portrait and his printed CV (all six languages) from
+ * `doctorProfiles.ts`.
  *
- * `photoUrl` points at /public/assets/doctors. Doctors with a full CV in `doctorProfiles.ts`
- * (Dr. Umut Yağız, Dr. Dt. Elvin Guliyev) take their portrait and their printed CV from there.
+ * Who leads a treatment (see `defaultLeadDoctorId`): Dr. Umut Yağız usually treats crowns and
+ * veneers, Dr. Dt. Elvin Guliyev implants. Each can do what the other does, so the coordinator
+ * can always pick the other one.
  */
+
+export const UMUT_YAGIZ_ID = 5;
+export const ELVIN_GULIYEV_ID = 3;
+
+/** The doctor who usually leads this plan: implants or a bridge → Dr. Dt. Elvin Guliyev
+ *  (surgical stage); otherwise (crowns, veneers) → Dr. Umut Yağız. */
+export function defaultLeadDoctorId(plan: { implants: number; bridges: number }): number {
+  return plan.implants > 0 || plan.bridges > 0 ? ELVIN_GULIYEV_ID : UMUT_YAGIZ_ID;
+}
 
 export interface EducationEntry {
   degree: string;
@@ -86,96 +94,71 @@ export interface DoctorProfile {
 
 export const DOCTORS: DoctorProfile[] = [
   {
-    id: 1,
-    name: 'Dr. Murat A.',
-    clinic: 'Duty Medical',
-    specialty: 'Dentistry',
-    education: [{ degree: 'Bachelor of Science (BSc) in Dentistry', university: 'Gazi University', year: '2018' }],
-    certifications: [
-      'ITI International Dental Implantology Congress',
-      'Dental Implant and Prosthesis Training',
-      'Dental Soft Tissue Surgery Training',
-      'Aesthetic Filling Design Training',
+    // From the clinic's own editorial proposal and his CV (December 2026); the full localized
+    // CV is in doctorProfiles.ts.
+    id: 5,
+    name: 'Dr. Umut Yağız',
+    clinic: 'Duty Clinic',
+    specialty: 'Aesthetic and Prosthetic Dentistry',
+    education: [{ degree: 'Faculty of Dentistry', university: 'Istanbul University', years: '2012-2018' }],
+    expertise: ['smile design', 'aesthetic and prosthetic dentistry', 'implant prosthetics'],
+    experienceHistory: [
+      { role: 'Dentist', clinic: 'Özel Altındiş', location: '', period: '2025 - Present' },
+      { role: 'Dentist', clinic: 'Özel Güneşli Erdem', location: '', period: '2021-2024' },
+      { role: 'Chief Physician', clinic: 'Özel Avrasyadent', location: '', period: '2018-2020' },
     ],
-    treatments: ['Dental Implants', 'Prosthetics', 'Soft Tissue Surgery', 'Aesthetic Fillings'],
-    languages: [],
-    photoUrl: '/assets/doctors/dr-murat-a.jpg',
-    source: 'Better by MTA',
-    translations: {
-      Russian: {
-        specialty: 'Стоматология',
-        bio: 'Стоматология. Специализация: зубные импланты, протезирование, хирургия мягких тканей.',
-        expertise: ['Зубные импланты', 'Протезирование', 'Хирургия мягких тканей', 'Эстетические реставрации'],
-      },
-      French: {
-        specialty: 'Dentisterie',
-        bio: 'Dentisterie. Spécialisation : implants dentaires, prothèses, chirurgie des tissus mous.',
-        expertise: ['Implants dentaires', 'Prothèses', 'Chirurgie des tissus mous', 'Restaurations esthétiques'],
-      },
-      Italian: {
-        specialty: 'Odontoiatria',
-        bio: 'Odontoiatria. Specializzazione: impianti dentali, protesi, chirurgia dei tessuti molli.',
-        expertise: ['Impianti dentali', 'Protesi', 'Chirurgia dei tessuti molli', 'Restauri estetici'],
-      },
-      Spanish: {
-        specialty: 'Odontología',
-        bio: 'Odontología. Especialización: implantes dentales, prótesis, cirugía de tejidos blandos.',
-        expertise: ['Implantes dentales', 'Prótesis', 'Cirugía de tejidos blandos', 'Restauraciones estéticas'],
-      },
-      Arabic: {
-        specialty: 'طب الأسنان',
-        bio: 'طب الأسنان. التخصص: زراعة الأسنان، تركيبات الأسنان، جراحة الأنسجة الرخوة.',
-        expertise: ['زراعة الأسنان', 'تركيبات الأسنان', 'جراحة الأنسجة الرخوة', 'الحشوات التجميلية'],
-      },
+    treatments: ['Smile design', 'Veneers', 'Aesthetic dentistry', 'Implant prosthetics'],
+    photoUrl: '/assets/doctors/dr-umut-yagiz.jpg',
+    source: 'Duty Clinic editorial proposal and CV (December 2026)',
+    dossier: {
+      education: ['Istanbul University, Faculty of Dentistry (2012–2018)'],
+      experience: ['Özel Altındiş (since 2025)', 'Özel Güneşli Erdem (2021–2024)', 'chief physician at Özel Avrasyadent (2018–2020)'],
     },
-  },
-  {
-    id: 2,
-    name: 'Dr. Vahap Çin',
-    clinic: 'Duty Medical',
-    specialty: 'Prosthetic Dentistry',
-    education: [
-      { degree: "Bachelor's Degree in Dentistry", university: 'Süleyman Demirel University, Faculty of Dentistry', years: '2010-2015' },
-      { degree: 'Specialization in Prosthetic Dental Treatment', university: 'Dicle University, Faculty of Dentistry', years: '2018-2021' },
-    ],
-    expertise: ['Prosthetic dental treatments', 'Temporomandibular joint disorders', 'Digital Smile Design', 'Implant prosthetics'],
-    languages: ['English', 'Arabic', 'Turkish', 'French'],
-    certifications: [
-      'Temporomandibular Joint Disorders and Occlusion',
-      'Digital Smile Design and Veneers',
-      'Prostheses on Implants',
-      'Aesthetic Filling Systems in Fracture Cases',
-      'Photography in Dentistry',
-      'Dental Implants',
-    ],
-    treatments: ['Crowns', 'Gum Disease Treatment', 'Implantology and Oral Surgery', 'Oral Cancer Screening', 'Prosthodontics', 'Root Canal Therapy'],
-    photoUrl: '/assets/doctors/dr-vahap-cin.jpg',
-    source: 'Better by MTA',
     translations: {
       Russian: {
-        specialty: 'Ортопедическая стоматология',
-        bio: 'Ортопедическая стоматология. Специализация: протезирование зубов, заболевания височно-нижнечелюстного сустава, цифровой дизайн улыбки.',
-        expertise: ['Протезирование зубов', 'Заболевания ВНЧС', 'Цифровой дизайн улыбки', 'Протезирование на имплантах'],
+        specialty: 'Эстетическая и ортопедическая стоматология',
+        bio: 'Эстетическая и ортопедическая стоматология. Специализация: дизайн улыбки, эстетическая и ортопедическая стоматология, протезирование на имплантатах.',
+        expertise: ['дизайн улыбки', 'эстетическая и ортопедическая стоматология', 'протезирование на имплантатах'],
+        dossier: {
+          education: ['Стамбульский университет, стоматологический факультет (2012–2018)'],
+          experience: ['Özel Altındiş (с 2025)', 'Özel Güneşli Erdem (2021–2024)', 'главврач Özel Avrasyadent (2018–2020)'],
+        },
       },
       French: {
-        specialty: 'Dentisterie prothétique',
-        bio: "Dentisterie prothétique. Spécialisation : traitements prothétiques dentaires, troubles de l'articulation temporo-mandibulaire, Digital Smile Design.",
-        expertise: ["Traitements prothétiques dentaires", "Troubles de l'ATM", 'Digital Smile Design', 'Prothèses sur implants'],
+        specialty: 'Dentisterie esthétique et prothétique',
+        bio: 'Dentisterie esthétique et prothétique. Spécialisation : design du sourire, dentisterie esthétique et prothétique, prothèses sur implants.',
+        expertise: ['design du sourire', 'dentisterie esthétique et prothétique', 'prothèses sur implants'],
+        dossier: {
+          education: ['Université d’Istanbul, faculté de médecine dentaire (2012–2018)'],
+          experience: ['Özel Altındiş (depuis 2025)', 'Özel Güneşli Erdem (2021–2024)', 'médecin-chef à Özel Avrasyadent (2018–2020)'],
+        },
       },
       Italian: {
-        specialty: 'Odontoiatria protesica',
-        bio: "Odontoiatria protesica. Specializzazione: trattamenti protesici dentali, disturbi dell'articolazione temporo-mandibolare, Digital Smile Design.",
-        expertise: ['Trattamenti protesici dentali', "Disturbi dell'ATM", 'Digital Smile Design', 'Protesi su impianti'],
+        specialty: 'Odontoiatria estetica e protesica',
+        bio: 'Odontoiatria estetica e protesica. Specializzazione: smile design, odontoiatria estetica e protesica, protesi su impianti.',
+        expertise: ['smile design', 'odontoiatria estetica e protesica', 'protesi su impianti'],
+        dossier: {
+          education: ['Università di Istanbul, Facoltà di Odontoiatria (2012–2018)'],
+          experience: ['Özel Altındiş (dal 2025)', 'Özel Güneşli Erdem (2021–2024)', 'direttore sanitario presso Özel Avrasyadent (2018–2020)'],
+        },
       },
       Spanish: {
-        specialty: 'Odontología protésica',
-        bio: 'Odontología protésica. Especialización: tratamientos protésicos dentales, trastornos de la articulación temporomandibular, diseño digital de sonrisa.',
-        expertise: ['Tratamientos protésicos dentales', 'Trastornos de la ATM', 'Diseño digital de sonrisa', 'Prótesis sobre implantes'],
+        specialty: 'Odontología estética y protésica',
+        bio: 'Odontología estética y protésica. Especialización: diseño de sonrisa, odontología estética y protésica, prótesis sobre implantes.',
+        expertise: ['diseño de sonrisa', 'odontología estética y protésica', 'prótesis sobre implantes'],
+        dossier: {
+          education: ['Universidad de Estambul, Facultad de Odontología (2012–2018)'],
+          experience: ['Özel Altındiş (desde 2025)', 'Özel Güneşli Erdem (2021–2024)', 'director médico en Özel Avrasyadent (2018–2020)'],
+        },
       },
       Arabic: {
-        specialty: 'تعويضات الأسنان',
-        bio: 'تعويضات الأسنان. التخصص: العلاجات التعويضية للأسنان، اضطرابات مفصل الفك الصدغي، تصميم الابتسامة الرقمي.',
-        expertise: ['العلاجات التعويضية للأسنان', 'اضطرابات مفصل الفك الصدغي', 'تصميم الابتسامة الرقمي', 'التعويضات على الزرعات'],
+        specialty: 'طب الأسنان التجميلي والتعويضي',
+        bio: 'طب الأسنان التجميلي والتعويضي. التخصص: تصميم الابتسامة، وطب الأسنان التجميلي والتعويضي، والتركيبات على الزرعات.',
+        expertise: ['تصميم الابتسامة', 'طب الأسنان التجميلي والتعويضي', 'التركيبات على الزرعات'],
+        dossier: {
+          education: ['جامعة إسطنبول، كلية طب الأسنان (2012–2018)'],
+          experience: ['Özel Altındiş (منذ 2025)', 'Özel Güneşli Erdem (2021–2024)', 'رئيس الأطباء في Özel Avrasyadent (2018–2020)'],
+        },
       },
     },
   },
@@ -259,133 +242,6 @@ export const DOCTORS: DoctorProfile[] = [
       },
     },
   },
-  {
-    id: 4,
-    name: 'Vail Aksoy',
-    clinic: 'Duty Medical',
-    specialty: 'Prosthodontics and Dental Surgery',
-    experience: '15 years',
-    education: [
-      { degree: "Bachelor's Degree in Dentistry", university: 'Damascus University', years: '2003-2008' },
-      { degree: 'Dental Implant Course Diploma', university: 'Damascus University', years: '2013-2014' },
-      { degree: 'Dental Equivalency Diploma', university: 'Necmettin Erbakan University', year: '2023' },
-    ],
-    expertise: [
-      'Full-mouth restorations',
-      'Lamina veneers',
-      'Zirconia crowns',
-      'Porcelain restorations',
-      'Gingivectomy',
-      'Implant-supported prosthetics',
-      'Multi-unit abutment systems',
-      'T-Base systems',
-      'Bar-supported systems',
-    ],
-    experienceHistory: [
-      { role: 'Dentist (Prosthodontist and Medical Tourism)', clinic: 'Private V.T.C. Oral and Dental Health Clinic', location: 'Başakşehir, Istanbul', period: 'May 2024 - Present' },
-      { role: 'Dentist (Prosthodontics and Surgery)', clinic: 'Diş Dünyası Oral and Dental Health Clinic', location: 'Gaziantep', period: '2019-2022' },
-      { role: 'Chief Dentist', clinic: 'Mavi Hilal International Association', location: 'Şanlıurfa', period: '2018-2019' },
-    ],
-    treatments: ['Implants', 'Surgical Treatments', 'Full-mouth Restoration', 'Gingivectomy', 'Prosthetics', 'Extractions', 'Root Canal Therapy', 'Restorations'],
-    photoUrl: '/assets/doctors/vail-aksoy.jpg',
-    source: 'Better by MTA',
-    translations: {
-      Russian: {
-        specialty: 'Ортопедическая стоматология и хирургия',
-        bio: 'Ортопедическая стоматология и хирургия · 15 лет опыта. Специализация: полная реставрация зубного ряда, ламинирующие виниры, циркониевые коронки.',
-        expertise: ['Полная реставрация зубного ряда', 'Ламинирующие виниры', 'Циркониевые коронки', 'Керамические реставрации'],
-      },
-      French: {
-        specialty: 'Prothèses dentaires et chirurgie',
-        bio: "Prothèses dentaires et chirurgie · 15 ans d'expérience. Spécialisation : restaurations complètes, facettes lamina, couronnes en zircone.",
-        expertise: ['Restaurations complètes', 'Facettes lamina', 'Couronnes en zircone', 'Restaurations en porcelaine'],
-      },
-      Italian: {
-        specialty: 'Protesi dentale e chirurgia',
-        bio: 'Protesi dentale e chirurgia · 15 anni di esperienza. Specializzazione: riabilitazioni complete, faccette lamina, corone in zirconia.',
-        expertise: ['Riabilitazioni complete', 'Faccette lamina', 'Corone in zirconia', 'Restauri in ceramica'],
-      },
-      Spanish: {
-        specialty: 'Prostodoncia y cirugía dental',
-        bio: 'Prostodoncia y cirugía dental · 15 años de experiencia. Especialización: rehabilitación completa de boca, carillas lamina, coronas de zirconio.',
-        expertise: ['Rehabilitación completa de boca', 'Carillas lamina', 'Coronas de zirconio', 'Restauraciones de porcelana'],
-      },
-      Arabic: {
-        specialty: 'تعويضات الأسنان والجراحة',
-        bio: 'تعويضات الأسنان والجراحة · خبرة 15 عامًا. التخصص: إعادة تأهيل الفم بالكامل، قشور اللامينيت، تيجان الزركونيا.',
-        expertise: ['إعادة تأهيل الفم بالكامل', 'قشور اللامينيت', 'تيجان الزركونيا', 'ترميمات البورسلين'],
-      },
-    },
-  },
-  {
-    // From the clinic's own editorial proposal and his CV (December 2026); the full localized
-    // CV is in doctorProfiles.ts.
-    id: 5,
-    name: 'Dr. Umut Yağız',
-    clinic: 'Duty Clinic',
-    specialty: 'Aesthetic and Prosthetic Dentistry',
-    education: [{ degree: 'Faculty of Dentistry', university: 'Istanbul University', years: '2012-2018' }],
-    expertise: ['smile design', 'aesthetic and prosthetic dentistry', 'implant prosthetics'],
-    experienceHistory: [
-      { role: 'Dentist', clinic: 'Özel Altındiş', location: '', period: '2025 - Present' },
-      { role: 'Dentist', clinic: 'Özel Güneşli Erdem', location: '', period: '2021-2024' },
-      { role: 'Chief Physician', clinic: 'Özel Avrasyadent', location: '', period: '2018-2020' },
-    ],
-    treatments: ['Smile design', 'Veneers', 'Aesthetic dentistry', 'Implant prosthetics'],
-    photoUrl: '/assets/doctors/dr-umut-yagiz.jpg',
-    source: 'Duty Clinic editorial proposal and CV (December 2026)',
-    dossier: {
-      education: ['Istanbul University, Faculty of Dentistry (2012–2018)'],
-      experience: ['Özel Altındiş (since 2025)', 'Özel Güneşli Erdem (2021–2024)', 'chief physician at Özel Avrasyadent (2018–2020)'],
-    },
-    translations: {
-      Russian: {
-        specialty: 'Эстетическая и ортопедическая стоматология',
-        bio: 'Эстетическая и ортопедическая стоматология. Специализация: дизайн улыбки, эстетическая и ортопедическая стоматология, протезирование на имплантатах.',
-        expertise: ['дизайн улыбки', 'эстетическая и ортопедическая стоматология', 'протезирование на имплантатах'],
-        dossier: {
-          education: ['Стамбульский университет, стоматологический факультет (2012–2018)'],
-          experience: ['Özel Altındiş (с 2025)', 'Özel Güneşli Erdem (2021–2024)', 'главврач Özel Avrasyadent (2018–2020)'],
-        },
-      },
-      French: {
-        specialty: 'Dentisterie esthétique et prothétique',
-        bio: 'Dentisterie esthétique et prothétique. Spécialisation : design du sourire, dentisterie esthétique et prothétique, prothèses sur implants.',
-        expertise: ['design du sourire', 'dentisterie esthétique et prothétique', 'prothèses sur implants'],
-        dossier: {
-          education: ['Université d’Istanbul, faculté de médecine dentaire (2012–2018)'],
-          experience: ['Özel Altındiş (depuis 2025)', 'Özel Güneşli Erdem (2021–2024)', 'médecin-chef à Özel Avrasyadent (2018–2020)'],
-        },
-      },
-      Italian: {
-        specialty: 'Odontoiatria estetica e protesica',
-        bio: 'Odontoiatria estetica e protesica. Specializzazione: smile design, odontoiatria estetica e protesica, protesi su impianti.',
-        expertise: ['smile design', 'odontoiatria estetica e protesica', 'protesi su impianti'],
-        dossier: {
-          education: ['Università di Istanbul, Facoltà di Odontoiatria (2012–2018)'],
-          experience: ['Özel Altındiş (dal 2025)', 'Özel Güneşli Erdem (2021–2024)', 'direttore sanitario presso Özel Avrasyadent (2018–2020)'],
-        },
-      },
-      Spanish: {
-        specialty: 'Odontología estética y protésica',
-        bio: 'Odontología estética y protésica. Especialización: diseño de sonrisa, odontología estética y protésica, prótesis sobre implantes.',
-        expertise: ['diseño de sonrisa', 'odontología estética y protésica', 'prótesis sobre implantes'],
-        dossier: {
-          education: ['Universidad de Estambul, Facultad de Odontología (2012–2018)'],
-          experience: ['Özel Altındiş (desde 2025)', 'Özel Güneşli Erdem (2021–2024)', 'director médico en Özel Avrasyadent (2018–2020)'],
-        },
-      },
-      Arabic: {
-        specialty: 'طب الأسنان التجميلي والتعويضي',
-        bio: 'طب الأسنان التجميلي والتعويضي. التخصص: تصميم الابتسامة، وطب الأسنان التجميلي والتعويضي، والتركيبات على الزرعات.',
-        expertise: ['تصميم الابتسامة', 'طب الأسنان التجميلي والتعويضي', 'التركيبات على الزرعات'],
-        dossier: {
-          education: ['جامعة إسطنبول، كلية طب الأسنان (2012–2018)'],
-          experience: ['Özel Altındiş (منذ 2025)', 'Özel Güneşli Erdem (2021–2024)', 'رئيس الأطباء في Özel Avrasyadent (2018–2020)'],
-        },
-      },
-    },
-  },
 ];
 
 /** Builds a one-line specialty + years-of-experience-derived bio blurb for the Premium
@@ -407,7 +263,14 @@ function bioFor(doctor: DoctorProfile): string {
 export function toPdfDoctor(
   doctor: DoctorProfile,
   language: QuotationLanguage = 'English',
-): { name: string; specialty: string; photoUrl: string; bio: string; expertise: string[] } {
+): {
+  name: string;
+  specialty: string;
+  photoUrl: string;
+  bio: string;
+  expertise: string[];
+  cv?: { roleInTreatment: string; education: string[]; specialization: string; experience: string[] };
+} {
   const cv = doctorCv(doctor.id, language);
   const t = language !== 'English' ? doctor.translations?.[language] : undefined;
   if (cv) {
@@ -417,6 +280,7 @@ export function toPdfDoctor(
       photoUrl: doctorCvProfile(doctor.id)?.photoUrl ?? doctor.photoUrl,
       bio: `${capitalize(cv.specialization)}. ${capitalize(cv.roleInTreatment)}.`,
       expertise: t?.expertise ?? doctor.expertise ?? doctor.treatments,
+      cv: { roleInTreatment: cv.roleInTreatment, education: [...cv.education], specialization: cv.specialization, experience: [...cv.experience] },
     };
   }
   return {

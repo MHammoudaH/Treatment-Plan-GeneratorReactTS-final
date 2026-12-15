@@ -120,7 +120,7 @@ export const DOCTOR_CV_PROFILES = {
         education: [
           'PhD по челюстно-лицевой хирургии, Университет Эрджиес (2016–2021)',
           'подтверждение диплома в Турции (STS), Минздрав / YÖK (2014–2016)',
-          'Doctor of Dental Surgery (DDS), Азербайджанский медицинский университет (2009–2014)',
+          'Доктор стоматологической хирургии (DDS), Азербайджанский медицинский университет (2009–2014)',
         ],
         specialization: 'стандартные, скуловые и поднадкостничные имплантаты, синус-лифтинг, расщепление альвеолярного гребня, костная пластика, ортогнатическая хирургия челюстей',
         experience: [
@@ -138,7 +138,7 @@ export const DOCTOR_CV_PROFILES = {
         education: [
           'Doctorat (PhD) en chirurgie orale et maxillo-faciale, Université Erciyes (2016–2021)',
           'équivalence turque (STS), ministère de la Santé / YÖK (2014–2016)',
-          'Doctor of Dental Surgery (DDS), Université de médecine d’Azerbaïdjan (2009–2014)',
+          'Docteur en chirurgie dentaire (DDS), Université de médecine d’Azerbaïdjan (2009–2014)',
         ],
         specialization: 'implants standard, zygomatiques et sous-périostés, sinus lift, expansion de crête, greffes osseuses, chirurgie orthognathique',
         experience: [
@@ -156,7 +156,7 @@ export const DOCTOR_CV_PROFILES = {
         education: [
           'Dottorato (PhD) in chirurgia orale e maxillo-facciale, Università Erciyes (2016–2021)',
           'equipollenza turca (STS), Ministero della Salute / YÖK (2014–2016)',
-          'Doctor of Dental Surgery (DDS), Università medica dell’Azerbaigian (2009–2014)',
+          'Dottore in chirurgia odontoiatrica (DDS), Università medica dell’Azerbaigian (2009–2014)',
         ],
         specialization: 'impianti standard, zigomatici e sottoperiostei, rialzo del seno mascellare, split crest, innesti ossei, chirurgia ortognatica',
         experience: [
@@ -174,7 +174,7 @@ export const DOCTOR_CV_PROFILES = {
         education: [
           'Doctorado (PhD) en cirugía oral y maxilofacial, Universidad Erciyes (2016–2021)',
           'homologación turca (STS), Ministerio de Sanidad / YÖK (2014–2016)',
-          'Doctor of Dental Surgery (DDS), Universidad Médica de Azerbaiyán (2009–2014)',
+          'Doctor en Cirugía Dental (DDS), Universidad Médica de Azerbaiyán (2009–2014)',
         ],
         specialization: 'implantes estándar, cigomáticos y subperiósticos, elevación de seno, expansión de cresta, injertos óseos, cirugía ortognática',
         experience: [

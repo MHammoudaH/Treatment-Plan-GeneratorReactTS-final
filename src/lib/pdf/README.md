@@ -166,3 +166,16 @@ color values were copied verbatim from each generator's own `<style>` block inst
     runs before every build. Run `npm run gallery:optimize` first to shrink new photos.
 - Doctor CVs and portraits printed on the proposals (Dr. Umut Yağız, Dr. Dt. Elvin Guliyev) are
   in `src/data/doctorProfiles.ts`, in all six languages.
+- Package discount (`src/lib/pricing/packageDiscount.ts`): the coordinator picks no discount, a
+  percentage of the package or a fixed amount off it, and can round the price down to a whole
+  amount or the nearest 10, 50 or 100. The base is the package as priced: the visits' final totals
+  (after any per-visit override) in the dental wizard, and the final total (after any manual
+  total) in the plastic module. The flight ticket is never discounted. The pricing engine shares
+  the discount across the visits, so every PDF, saved quote and on-screen total shows the same
+  price. The 16:9 proposal prints the saving as the calculated price minus the final price. It
+  adds the percentage (cover badge, discount row, price card) only when the package discount is
+  the whole saving.
+- Offer wording on the 16:9 proposal: the offer type (12 badges, in `labels.ts` `offers`), plus an
+  optional deadline, conditions and gifts (`EditorialSettings.validUntil` / `terms` / `bonuses` and
+  the coordinator's own `customTerm` / `customBonus`). Their text in each language is in
+  `offerLabels.ts`. Gifts print as "Gift from the clinic: Free" rows and never change the total.

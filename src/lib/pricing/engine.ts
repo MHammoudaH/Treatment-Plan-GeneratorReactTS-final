@@ -29,6 +29,11 @@
  *      outright — never added, subtracted, or proportionally blended with it. There is no
  *      whole-option override; the option's grand total is always the sum of its visits'
  *      final totals (see `calculateOption`'s `totals.finalTotal`).
+ *   3. An optional PACKAGE DISCOUNT (a percentage or a fixed amount, see `packageDiscount.ts`)
+ *      is then taken off the sum of the visits' final totals, rounded down to a clean figure,
+ *      and shared across the visits in proportion to their totals — so each visit's
+ *      `finalTotal` already includes its share and the visits still add up to the option's
+ *      total. The flight ticket is never discounted.
  *
  * It also fixes the `Number(null) === 0` class of bug found earlier in this project:
  * every "is this field manually overridden" check here explicitly rejects null/undefined/
@@ -77,6 +82,7 @@ import type {
   QuotationVisits,
   TreatmentLineItem,
 } from '../pdf/types';
+import { applyPackageDiscount, emptyPackageDiscount, splitDiscount, type PackageDiscountInput } from './packageDiscount';
 
 // ---------------------------------------------------------------------------------------
 // Input shape: what a coordinator fills in for one quotation option.
@@ -166,6 +172,8 @@ export interface OptionInput {
   visit2: VisitInput | null;
   /** Optional plan-level flight-ticket cost — see `FlightTicketInput`. */
   flightTicket: FlightTicketInput;
+  /** The coordinator's discount on the whole package — see `packageDiscount.ts`. */
+  packageDiscount: PackageDiscountInput;
 }
 
 export function emptyServiceSelection(): ServiceSelection {
@@ -199,6 +207,7 @@ export function createOptionInput(id: string, name: string): OptionInput {
     visit1: { ...emptyVisitInput(), transfer: { selectedUsd: STANDARD_TRANSFER_USD, finalPriceOverride: null } },
     visit2: emptyVisitInput(),
     flightTicket: emptyFlightTicket(),
+    packageDiscount: emptyPackageDiscount(),
   };
 }
 
@@ -238,6 +247,8 @@ export function cloneOptionForNewOption(source: OptionInput, id: string, name: s
     visit1: cloneVisit(source.visit1),
     visit2: source.visit2 ? cloneVisit(source.visit2) : null,
     flightTicket: emptyFlightTicket(),
+    // The offer usually applies to every option the patient is shown, so it is kept.
+    packageDiscount: { ...(source.packageDiscount ?? emptyPackageDiscount()) },
   };
 }
 
@@ -480,7 +491,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   const visit1ServicesTotal = round2((visit1Hotel?.total ?? 0) + visit1Transfer.total + visit1Prosthesis.total);
   const visit1CalculatedTotal = round2(visit1DentalTotal + visit1ServicesTotal);
   const visit1OverrideTotal = hasOverride(input.visit1.overrideTotal) ? input.visit1.overrideTotal : null;
-  const visit1FinalTotal = visit1OverrideTotal ?? visit1CalculatedTotal;
+  const visit1PreDiscount = visit1OverrideTotal ?? visit1CalculatedTotal;
 
   const visit1: QuotationVisit = {
     crowns: visit1CrownCount,
@@ -491,7 +502,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     servicesTotal: visit1ServicesTotal,
     calculatedTotal: visit1CalculatedTotal,
     overrideTotal: visit1OverrideTotal,
-    finalTotal: visit1FinalTotal,
+    finalTotal: visit1PreDiscount,
   };
 
   let visit2: QuotationVisit | null = null;
@@ -507,7 +518,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     const visit2ServicesTotal = round2((visit2Hotel?.total ?? 0) + visit2Transfer.total);
     const visit2CalculatedTotal = round2(visit2DentalTotal + visit2ServicesTotal);
     const visit2OverrideTotal = hasOverride(input.visit2.overrideTotal) ? input.visit2.overrideTotal : null;
-    const visit2FinalTotal = visit2OverrideTotal ?? visit2CalculatedTotal;
+    const visit2PreDiscount = visit2OverrideTotal ?? visit2CalculatedTotal;
     visit2 = {
       crowns: visit2CrownCount,
       veneers: visit2VeneerCount,
@@ -517,8 +528,20 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
       servicesTotal: visit2ServicesTotal,
       calculatedTotal: visit2CalculatedTotal,
       overrideTotal: visit2OverrideTotal,
-      finalTotal: visit2FinalTotal,
+      finalTotal: visit2PreDiscount,
     };
+  }
+
+  // Package discount on the visits' final totals, shared across the visits (see module doc).
+  const discount = applyPackageDiscount(visit1.finalTotal + (visit2?.finalTotal ?? 0), input.packageDiscount);
+  if (discount.discount > 0) {
+    const [share1, share2] = splitDiscount(discount.discount, visit2 ? [visit1.finalTotal, visit2.finalTotal] : [visit1.finalTotal]);
+    visit1.packageDiscount = share1;
+    visit1.finalTotal = round2(visit1.finalTotal - share1);
+    if (visit2) {
+      visit2.packageDiscount = share2;
+      visit2.finalTotal = round2(visit2.finalTotal - share2);
+    }
   }
 
   const visits: QuotationVisits = { count: input.visits, visit1, visit2 };
@@ -541,6 +564,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     calculatedTotal,
     finalTotal,
     total: finalTotal,
+    packageDiscount: discount.discount > 0 ? discount : null,
   };
 
   const treatment: QuotationTreatment = { implants: implantLine, crowns: crownLine, veneers: veneerLine, bridge: bridgeLine, procedures };

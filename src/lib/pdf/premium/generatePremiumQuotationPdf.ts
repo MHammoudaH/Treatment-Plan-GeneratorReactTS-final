@@ -21,6 +21,8 @@
  */
 import type { QuotationDisplayOptions, QuotationLanguage, QuotationOption, QuotationPdfData, QuotationVisit } from '../types';
 import { getPremiumLabels, type PremiumLabels } from './labels';
+import { getEditorialLabels } from '../editorial/labels';
+import { textFor } from '../editorial/generateEditorialProposalPdf';
 import { HTML_LANG } from '../types';
 import { assetUrl } from '../../assetUrl';
 import { printHtmlDocument } from '../printHtml';
@@ -42,6 +44,9 @@ export interface Doctor {
   bio?: string;
   /** Highlighted expertise/treatment tags; rendered as a "•"-joined line (capped to 4) when `bio` isn't supplied. */
   expertise?: string[];
+  /** The doctor's full CV in the PDF's language (doctors with a CV in `doctorProfiles.ts`):
+   *  printed instead of `bio` as role, education, specialization and experience lines. */
+  cv?: { roleInTreatment: string; education: string[]; specialization: string; experience: string[] };
 }
 
 const DEFAULT_DISPLAY: QuotationDisplayOptions = {
@@ -284,7 +289,16 @@ function photoGalleryHtml(photos: string[], hero: boolean): string {
 
 /** Legacy source: `premiumDoctorCards()`. Caps at 4 cards. Names and bios are shown as
  *  supplied (proper nouns / free-text CVs); only the specialty fallback is localized. */
-function doctorCardsHtml(doctors: Doctor[], labels: PremiumLabels): string {
+function doctorCardsHtml(doctors: Doctor[], labels: PremiumLabels, language: QuotationLanguage): string {
+  const D = getEditorialLabels(language).doctor;
+  const sep = language === 'Arabic' ? '؛ ' : '; ';
+  const t = textFor(language === 'Arabic');
+  const line = (lead: string, text: string) => (text ? `<p class="cv-line"><strong>${t(lead)}</strong> ${t(text)}</p>` : '');
+  const cvHtml = (cv: NonNullable<Doctor['cv']>) =>
+    line(D.roleLead, cv.roleInTreatment) +
+    line(D.educationLead, cv.education.join(sep)) +
+    line(D.specializationLead, cv.specialization) +
+    line(D.experienceLead, cv.experience.join(sep));
   return doctors
     .slice(0, 4)
     .map(
@@ -294,7 +308,7 @@ function doctorCardsHtml(doctors: Doctor[], labels: PremiumLabels): string {
       <div>
         <h3>${esc(doctor.name)}</h3>
         <p class="doctor-specialty">${esc(doctor.specialty || labels.dentistry)}</p>
-        <p>${esc(doctor.bio || (doctor.expertise || []).slice(0, 4).join(' • '))}</p>
+        ${doctor.cv ? cvHtml(doctor.cv) : `<p>${esc(doctor.bio || (doctor.expertise || []).slice(0, 4).join(' • '))}</p>`}
       </div>
     </div>
   `,
@@ -541,6 +555,8 @@ export function generatePremiumQuotationHtml(data: QuotationPdfData, doctors: Do
   .doctor-card h3 { margin: 1mm 0 2mm; font-size: 15px; }
   .doctor-card p { margin: 1mm 0; font-size: 9px; color: #667080; line-height: 1.5; }
   .doctor-card .doctor-specialty { color: #d8232a; font-weight: 700; }
+  .doctor-card .cv-line { color: #3d4654; font-size: 9px; line-height: 1.5; margin: 1.2mm 0; }
+  .doctor-card .cv-line strong { color: #0b1f3a; }
   .implant-map-img { width: 100%; height: 175mm; object-fit: contain; background: #0d1526; border-radius: 7px; margin-top: 8mm; }
   .implant-legend { display: flex; gap: 12mm; margin-top: 5mm; font-size: 10px; color: #5c6674; }
   .implant-legend .dot { display: inline-block; width: 3.4mm; height: 3.4mm; border-radius: 50%; margin-inline-end: 2mm; vertical-align: -0.4mm; }
@@ -641,7 +657,7 @@ ${optionBlocks}
   <div class="page-body">
     <div class="kicker">04</div>
     <h2>${esc(labels.team)}</h2>
-    ${doctorCardsHtml(doctors, labels) || `<p class="intro">${esc(labels.teamFallback)}</p>`}
+    ${doctorCardsHtml(doctors, labels, language) || `<p class="intro">${esc(labels.teamFallback)}</p>`}
   </div>
 </section>
 

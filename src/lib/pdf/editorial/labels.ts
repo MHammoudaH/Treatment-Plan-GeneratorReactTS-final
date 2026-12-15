@@ -28,7 +28,7 @@ export interface EditorialVariantLabels {
   title: string;
   /** Restorative only: title when the plan has no implants (crowns / bridge only). */
   titleAlt: string;
-  /** `festive`: holiday or Christmas offer. */
+  /** `festive`: a holiday offer (holiday, Christmas, New Year, Eid — see `FESTIVE_OFFERS`). */
   subtitle: (festive: boolean) => string;
   prioritiesTitle: string;
   prioritiesLead: string;
@@ -223,6 +223,14 @@ const EN: EditorialLabels = {
     special: { badge: 'SPECIAL OFFER', priceCard: 'SPECIAL OFFER PRICE', discountRow: 'Special offer discount' },
     holiday: { badge: 'HOLIDAY OFFER', priceCard: 'HOLIDAY OFFER PRICE', discountRow: 'Special holiday discount' },
     christmas: { badge: 'CHRISTMAS OFFER', priceCard: 'CHRISTMAS OFFER PRICE', discountRow: 'Special Christmas discount' },
+    limited: { badge: 'LIMITED-TIME OFFER', priceCard: 'LIMITED-TIME PRICE', discountRow: 'Limited-time discount' },
+    earlyBooking: { badge: 'EARLY BOOKING OFFER', priceCard: 'EARLY BOOKING PRICE', discountRow: 'Early booking discount' },
+    referral: { badge: 'FRIENDS & FAMILY OFFER', priceCard: 'FRIENDS & FAMILY PRICE', discountRow: 'Friends & family discount' },
+    loyalty: { badge: 'RETURNING PATIENT OFFER', priceCard: 'YOUR RETURNING PATIENT PRICE', discountRow: 'Returning patient discount' },
+    newYear: { badge: 'NEW YEAR OFFER', priceCard: 'NEW YEAR OFFER PRICE', discountRow: 'Special New Year discount' },
+    eid: { badge: 'EID OFFER', priceCard: 'EID OFFER PRICE', discountRow: 'Special Eid discount' },
+    summer: { badge: 'SUMMER OFFER', priceCard: 'SUMMER OFFER PRICE', discountRow: 'Summer discount' },
+    blackFriday: { badge: 'BLACK FRIDAY OFFER', priceCard: 'BLACK FRIDAY PRICE', discountRow: 'Black Friday discount' },
   },
   variants: {
     aesthetic: {
@@ -490,6 +498,14 @@ const RU: EditorialLabels = {
     special: { badge: 'СПЕЦИАЛЬНОЕ ПРЕДЛОЖЕНИЕ', priceCard: 'СТОИМОСТЬ ПО СПЕЦИАЛЬНОМУ ПРЕДЛОЖЕНИЮ', discountRow: 'Специальная скидка' },
     holiday: { badge: 'ПРАЗДНИЧНОЕ ПРЕДЛОЖЕНИЕ', priceCard: 'СТОИМОСТЬ ПО ПРАЗДНИЧНОМУ ПРЕДЛОЖЕНИЮ', discountRow: 'Специальная праздничная скидка' },
     christmas: { badge: 'РОЖДЕСТВЕНСКОЕ ПРЕДЛОЖЕНИЕ', priceCard: 'СТОИМОСТЬ ПО РОЖДЕСТВЕНСКОМУ ПРЕДЛОЖЕНИЮ', discountRow: 'Специальная рождественская скидка' },
+    limited: { badge: 'ОГРАНИЧЕННОЕ ПРЕДЛОЖЕНИЕ', priceCard: 'СТОИМОСТЬ ПО ОГРАНИЧЕННОМУ ПРЕДЛОЖЕНИЮ', discountRow: 'Скидка ограниченного предложения' },
+    earlyBooking: { badge: 'РАННЕЕ БРОНИРОВАНИЕ', priceCard: 'СТОИМОСТЬ ПРИ РАННЕМ БРОНИРОВАНИИ', discountRow: 'Скидка за раннее бронирование' },
+    referral: { badge: 'ПРЕДЛОЖЕНИЕ ДЛЯ ДРУЗЕЙ И СЕМЬИ', priceCard: 'СТОИМОСТЬ ДЛЯ ДРУЗЕЙ И СЕМЬИ', discountRow: 'Скидка для друзей и семьи' },
+    loyalty: { badge: 'ПРЕДЛОЖЕНИЕ ДЛЯ ПОСТОЯННЫХ ПАЦИЕНТОВ', priceCard: 'ВАША ЦЕНА ПОСТОЯННОГО ПАЦИЕНТА', discountRow: 'Скидка постоянного пациента' },
+    newYear: { badge: 'НОВОГОДНЕЕ ПРЕДЛОЖЕНИЕ', priceCard: 'СТОИМОСТЬ ПО НОВОГОДНЕМУ ПРЕДЛОЖЕНИЮ', discountRow: 'Специальная новогодняя скидка' },
+    eid: { badge: 'ПРЕДЛОЖЕНИЕ К БАЙРАМУ', priceCard: 'СТОИМОСТЬ ПО ПРЕДЛОЖЕНИЮ К БАЙРАМУ', discountRow: 'Праздничная скидка к Байраму' },
+    summer: { badge: 'ЛЕТНЕЕ ПРЕДЛОЖЕНИЕ', priceCard: 'СТОИМОСТЬ ПО ЛЕТНЕМУ ПРЕДЛОЖЕНИЮ', discountRow: 'Летняя скидка' },
+    blackFriday: { badge: 'ПРЕДЛОЖЕНИЕ ЧЁРНОЙ ПЯТНИЦЫ', priceCard: 'СТОИМОСТЬ В ЧЁРНУЮ ПЯТНИЦУ', discountRow: 'Скидка Чёрной пятницы' },
   },
   variants: {
     aesthetic: {
@@ -757,6 +773,14 @@ const FR: EditorialLabels = {
     special: { badge: 'OFFRE SPÉCIALE', priceCard: 'PRIX DE L’OFFRE SPÉCIALE', discountRow: 'Remise de l’offre spéciale' },
     holiday: { badge: 'OFFRE DES FÊTES', priceCard: 'PRIX DE L’OFFRE DES FÊTES', discountRow: 'Remise spéciale des fêtes' },
     christmas: { badge: 'OFFRE DE NOËL', priceCard: 'PRIX DE L’OFFRE DE NOËL', discountRow: 'Remise spéciale de Noël' },
+    limited: { badge: 'OFFRE À DURÉE LIMITÉE', priceCard: 'PRIX DE L’OFFRE LIMITÉE', discountRow: 'Remise à durée limitée' },
+    earlyBooking: { badge: 'OFFRE RÉSERVATION ANTICIPÉE', priceCard: 'PRIX RÉSERVATION ANTICIPÉE', discountRow: 'Remise pour réservation anticipée' },
+    referral: { badge: 'OFFRE AMIS ET FAMILLE', priceCard: 'PRIX AMIS ET FAMILLE', discountRow: 'Remise amis et famille' },
+    loyalty: { badge: 'OFFRE PATIENT FIDÈLE', priceCard: 'VOTRE PRIX PATIENT FIDÈLE', discountRow: 'Remise fidélité' },
+    newYear: { badge: 'OFFRE DU NOUVEL AN', priceCard: 'PRIX DE L’OFFRE DU NOUVEL AN', discountRow: 'Remise spéciale du Nouvel An' },
+    eid: { badge: 'OFFRE DE L’AÏD', priceCard: 'PRIX DE L’OFFRE DE L’AÏD', discountRow: 'Remise spéciale de l’Aïd' },
+    summer: { badge: 'OFFRE D’ÉTÉ', priceCard: 'PRIX DE L’OFFRE D’ÉTÉ', discountRow: 'Remise d’été' },
+    blackFriday: { badge: 'OFFRE BLACK FRIDAY', priceCard: 'PRIX BLACK FRIDAY', discountRow: 'Remise Black Friday' },
   },
   variants: {
     aesthetic: {
@@ -1024,6 +1048,14 @@ const IT: EditorialLabels = {
     special: { badge: 'OFFERTA SPECIALE', priceCard: 'PREZZO OFFERTA SPECIALE', discountRow: 'Sconto offerta speciale' },
     holiday: { badge: 'OFFERTA DELLE FESTE', priceCard: 'PREZZO OFFERTA DELLE FESTE', discountRow: 'Sconto speciale delle feste' },
     christmas: { badge: 'OFFERTA DI NATALE', priceCard: 'PREZZO OFFERTA DI NATALE', discountRow: 'Sconto speciale di Natale' },
+    limited: { badge: 'OFFERTA A TEMPO LIMITATO', priceCard: 'PREZZO OFFERTA LIMITATA', discountRow: 'Sconto a tempo limitato' },
+    earlyBooking: { badge: 'OFFERTA PRENOTAZIONE ANTICIPATA', priceCard: 'PREZZO PRENOTAZIONE ANTICIPATA', discountRow: 'Sconto prenotazione anticipata' },
+    referral: { badge: 'OFFERTA AMICI E FAMIGLIA', priceCard: 'PREZZO AMICI E FAMIGLIA', discountRow: 'Sconto amici e famiglia' },
+    loyalty: { badge: 'OFFERTA PAZIENTE FEDELE', priceCard: 'IL SUO PREZZO PAZIENTE FEDELE', discountRow: 'Sconto fedeltà' },
+    newYear: { badge: 'OFFERTA DI CAPODANNO', priceCard: 'PREZZO OFFERTA DI CAPODANNO', discountRow: 'Sconto speciale di Capodanno' },
+    eid: { badge: 'OFFERTA EID', priceCard: 'PREZZO OFFERTA EID', discountRow: 'Sconto speciale Eid' },
+    summer: { badge: 'OFFERTA ESTATE', priceCard: 'PREZZO OFFERTA ESTATE', discountRow: 'Sconto estate' },
+    blackFriday: { badge: 'OFFERTA BLACK FRIDAY', priceCard: 'PREZZO BLACK FRIDAY', discountRow: 'Sconto Black Friday' },
   },
   variants: {
     aesthetic: {
@@ -1291,6 +1323,14 @@ const ES: EditorialLabels = {
     special: { badge: 'OFERTA ESPECIAL', priceCard: 'PRECIO DE LA OFERTA ESPECIAL', discountRow: 'Descuento de la oferta especial' },
     holiday: { badge: 'OFERTA FESTIVA', priceCard: 'PRECIO DE LA OFERTA FESTIVA', discountRow: 'Descuento festivo especial' },
     christmas: { badge: 'OFERTA DE NAVIDAD', priceCard: 'PRECIO DE LA OFERTA DE NAVIDAD', discountRow: 'Descuento especial de Navidad' },
+    limited: { badge: 'OFERTA POR TIEMPO LIMITADO', priceCard: 'PRECIO DE LA OFERTA LIMITADA', discountRow: 'Descuento por tiempo limitado' },
+    earlyBooking: { badge: 'OFERTA DE RESERVA ANTICIPADA', priceCard: 'PRECIO DE RESERVA ANTICIPADA', discountRow: 'Descuento por reserva anticipada' },
+    referral: { badge: 'OFERTA AMIGOS Y FAMILIA', priceCard: 'PRECIO AMIGOS Y FAMILIA', discountRow: 'Descuento amigos y familia' },
+    loyalty: { badge: 'OFERTA PACIENTE HABITUAL', priceCard: 'SU PRECIO DE PACIENTE HABITUAL', discountRow: 'Descuento de fidelidad' },
+    newYear: { badge: 'OFERTA DE AÑO NUEVO', priceCard: 'PRECIO DE LA OFERTA DE AÑO NUEVO', discountRow: 'Descuento especial de Año Nuevo' },
+    eid: { badge: 'OFERTA DEL EID', priceCard: 'PRECIO DE LA OFERTA DEL EID', discountRow: 'Descuento especial del Eid' },
+    summer: { badge: 'OFERTA DE VERANO', priceCard: 'PRECIO DE LA OFERTA DE VERANO', discountRow: 'Descuento de verano' },
+    blackFriday: { badge: 'OFERTA BLACK FRIDAY', priceCard: 'PRECIO BLACK FRIDAY', discountRow: 'Descuento Black Friday' },
   },
   variants: {
     aesthetic: {
@@ -1558,6 +1598,14 @@ const AR: EditorialLabels = {
     special: { badge: 'عرض خاص', priceCard: 'سعر العرض الخاص', discountRow: 'خصم العرض الخاص' },
     holiday: { badge: 'عرض الأعياد', priceCard: 'سعر عرض الأعياد', discountRow: 'خصم خاص بالأعياد' },
     christmas: { badge: 'عرض عيد الميلاد', priceCard: 'سعر عرض عيد الميلاد', discountRow: 'خصم خاص بعيد الميلاد' },
+    limited: { badge: 'عرض لفترة محدودة', priceCard: 'سعر العرض المحدود', discountRow: 'خصم لفترة محدودة' },
+    earlyBooking: { badge: 'عرض الحجز المبكر', priceCard: 'سعر الحجز المبكر', discountRow: 'خصم الحجز المبكر' },
+    referral: { badge: 'عرض الأصدقاء والعائلة', priceCard: 'سعر الأصدقاء والعائلة', discountRow: 'خصم الأصدقاء والعائلة' },
+    loyalty: { badge: 'عرض المرضى الدائمين', priceCard: 'سعرك كمريض دائم', discountRow: 'خصم الوفاء' },
+    newYear: { badge: 'عرض رأس السنة', priceCard: 'سعر عرض رأس السنة', discountRow: 'خصم خاص برأس السنة' },
+    eid: { badge: 'عرض العيد', priceCard: 'سعر عرض العيد', discountRow: 'خصم خاص بالعيد' },
+    summer: { badge: 'عرض الصيف', priceCard: 'سعر عرض الصيف', discountRow: 'خصم الصيف' },
+    blackFriday: { badge: 'عرض الجمعة البيضاء', priceCard: 'سعر الجمعة البيضاء', discountRow: 'خصم الجمعة البيضاء' },
   },
   variants: {
     aesthetic: {

@@ -13,15 +13,75 @@ export const EDITORIAL_VARIANTS = ['aesthetic', 'restorative', 'plastic'] as con
 export type EditorialVariant = (typeof EDITORIAL_VARIANTS)[number];
 
 /** The offer badge on the cover, and the wording of the discount and price card. */
-export const EDITORIAL_OFFER_TYPES = ['personal', 'special', 'holiday', 'christmas'] as const;
+export const EDITORIAL_OFFER_TYPES = [
+  'personal',
+  'special',
+  'limited',
+  'earlyBooking',
+  'referral',
+  'loyalty',
+  'holiday',
+  'christmas',
+  'newYear',
+  'eid',
+  'summer',
+  'blackFriday',
+] as const;
 export type EditorialOfferType = (typeof EDITORIAL_OFFER_TYPES)[number];
 
-/** Labels for the coordinator's offer-type dropdown (English UI). */
+/** Offers that use the "holiday" wording in the subtitle, the cost title and the price lock. */
+export const FESTIVE_OFFERS: readonly EditorialOfferType[] = ['holiday', 'christmas', 'newYear', 'eid'];
+
+/** Labels for the coordinator's offer-type dropdown (English UI), in groups. */
 export const EDITORIAL_OFFER_LABELS: Record<EditorialOfferType, string> = {
   personal: 'Personalized proposal',
   special: 'Special offer',
+  limited: 'Limited-time offer',
+  earlyBooking: 'Early booking offer',
+  referral: 'Friends & family offer (referral)',
+  loyalty: 'Returning patient offer',
   holiday: 'Holiday offer',
   christmas: 'Christmas offer',
+  newYear: 'New Year offer',
+  eid: 'Eid / Ramadan offer',
+  summer: 'Summer offer',
+  blackFriday: 'Black Friday offer',
+};
+
+export const EDITORIAL_OFFER_GROUPS: Array<{ label: string; types: EditorialOfferType[] }> = [
+  { label: 'General', types: ['personal', 'special', 'limited', 'earlyBooking'] },
+  { label: 'Relationship', types: ['referral', 'loyalty'] },
+  { label: 'Seasonal', types: ['holiday', 'christmas', 'newYear', 'eid', 'summer', 'blackFriday'] },
+];
+
+/** Standard offer conditions the coordinator can tick (printed in the proposal's language). */
+export const OFFER_TERMS = ['fullPackage', 'travelWindow', 'notCombinable', 'limitedPlaces'] as const;
+export type OfferTerm = (typeof OFFER_TERMS)[number];
+
+export const OFFER_TERM_LABELS: Record<OfferTerm, string> = {
+  fullPackage: 'Applies to the package exactly as presented (a changed plan is re-quoted)',
+  travelWindow: 'Valid for treatment in the travel period above',
+  notCombinable: 'Cannot be combined with other offers',
+  limitedPlaces: 'Limited number of places at this price',
+};
+
+/** Gifts the coordinator can add to the offer; each prints as a "Gift — free" row. */
+export const OFFER_BONUSES = ['whitening', 'cleaning', 'ctScan', 'extraNight', 'garment', 'massage'] as const;
+export type OfferBonus = (typeof OFFER_BONUSES)[number];
+
+export const OFFER_BONUS_LABELS: Record<OfferBonus, string> = {
+  whitening: 'Professional teeth whitening',
+  cleaning: 'Professional teeth cleaning',
+  ctScan: '3D CT scan and consultation',
+  extraNight: 'One extra hotel night',
+  garment: 'Post-operative compression garment',
+  massage: 'Post-operative lymphatic drainage massages',
+};
+
+/** Which gifts make sense in each module. */
+export const OFFER_BONUSES_FOR: Record<'dental' | 'plastic', OfferBonus[]> = {
+  dental: ['whitening', 'cleaning', 'ctScan', 'extraNight'],
+  plastic: ['garment', 'massage', 'extraNight'],
 };
 
 /** What the coordinator sets for the editorial proposal, in either module. */
@@ -37,6 +97,16 @@ export interface EditorialSettings {
   /** The doctor's diagnosis / clinical plan, pasted as written (any language, several lines).
    *  Printed on the cover and on the clinical-conditions slide; '' prints nothing. */
   diagnosis: string;
+  /** Last day of the offer, ISO yyyy-mm-dd; '' = no deadline printed. */
+  validUntil: string;
+  /** Standard conditions printed with the offer. */
+  terms: OfferTerm[];
+  /** The coordinator's own condition, in the proposal's language ('' = none). */
+  customTerm: string;
+  /** Gifts included in the offer. */
+  bonuses: OfferBonus[];
+  /** The coordinator's own gift, in the proposal's language ('' = none). */
+  customBonus: string;
 }
 
 export const DEFAULT_EDITORIAL_SETTINGS: EditorialSettings = {
@@ -45,6 +115,11 @@ export const DEFAULT_EDITORIAL_SETTINGS: EditorialSettings = {
   deposit: null,
   emaxMaterial: false,
   diagnosis: '',
+  validUntil: '',
+  terms: [],
+  customTerm: '',
+  bonuses: [],
+  customBonus: '',
 };
 
 export type EditorialImageKind = 'case' | 'hotel';
@@ -141,7 +216,20 @@ export interface EditorialPrice {
   /** Only set when there is a discount: the calculated price before it. */
   original: string | null;
   savings: string | null;
+  /** The coordinator's package-discount percentage, shown only when it is the whole saving
+   *  (no per-visit / manual price override besides it); else null. */
+  percent: number | null;
   deposit: string | null;
+}
+
+/** The offer's deadline, conditions and gifts, as the proposal prints them. */
+export interface EditorialOffer {
+  /** Formatted in the proposal's language, e.g. "31 January 2027"; '' = no deadline. */
+  validUntil: string;
+  terms: OfferTerm[];
+  customTerm: string;
+  bonuses: OfferBonus[];
+  customBonus: string;
 }
 
 export interface EditorialProposal {
@@ -168,6 +256,7 @@ export interface EditorialProposal {
   transfers: EditorialTransfer[];
   lines: EditorialLine[];
   price: EditorialPrice;
+  offer: EditorialOffer;
   /** Whether the warranty card is printed (veneer plans only). */
   warrantyYears: number | null;
   coordinatorName: string;

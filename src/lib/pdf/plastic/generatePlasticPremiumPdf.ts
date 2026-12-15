@@ -67,6 +67,8 @@ export interface PlasticPremiumInput {
     /** Catalog nightly hotel rate in `currency`, or null when the coordinator overrode the
      *  hotel total (no per-night figure exists then). Optional (older callers). */
     hotelNightly?: number | null;
+    /** The coordinator's package discount, already included in `total` (null/absent: none). */
+    packageDiscount?: { base: number; discount: number; final: number; percent: number | null } | null;
   };
   /** Resolved before-after image URLs (may be empty). */
   gallery: string[];

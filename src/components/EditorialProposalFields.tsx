@@ -1,10 +1,44 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { resizeImageFiles } from '../lib/pdf/imageUtils';
-import { EDITORIAL_OFFER_LABELS, EDITORIAL_OFFER_TYPES, type EditorialImageKind, type EditorialOfferType, type EditorialSettings } from '../lib/pdf/editorial/types';
+import {
+  EDITORIAL_OFFER_GROUPS,
+  EDITORIAL_OFFER_LABELS,
+  OFFER_BONUSES_FOR,
+  OFFER_BONUS_LABELS,
+  OFFER_TERMS,
+  OFFER_TERM_LABELS,
+  type EditorialImageKind,
+  type EditorialOfferType,
+  type EditorialSettings,
+  type OfferBonus,
+  type OfferTerm,
+} from '../lib/pdf/editorial/types';
 
 /** Most before/after photos the doctor slide shows. */
 const MAX_CASES = 4;
 const ARABIC_SCRIPT = /[؀-ۿ]/;
+
+/** yyyy-mm-dd of a local date. */
+function isoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Quick deadlines for "Offer valid until". */
+function deadlines(): Array<[string, string]> {
+  const today = new Date();
+  const inDays = (days: number) => isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days));
+  return [
+    ['3 days', inDays(3)],
+    ['7 days', inDays(7)],
+    ['14 days', inDays(14)],
+    ['End of this month', isoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0))],
+  ];
+}
+
+function toggled<T>(list: T[], item: T, on: boolean): T[] {
+  return on ? (list.includes(item) ? list : [...list, item]) : list.filter((x) => x !== item);
+}
 
 interface Props {
   settings: EditorialSettings;
@@ -28,6 +62,10 @@ interface Props {
   autoHotelImages: string[];
   /** Dental only: the text pasted in the Diagnosis step, offered as a one-click fill. */
   diagnosisSuggestion?: string;
+  /** Which module's gifts to offer. */
+  module: 'dental' | 'plastic';
+  /** The package-discount control (it edits the price, so the caller owns it). */
+  discount?: ReactNode;
 }
 
 /** Coordinator inputs for the 16:9 editorial proposal (offer, travel period, deposit, diagnosis,
@@ -46,6 +84,8 @@ export function EditorialProposalFields({
   caseCategoryLabel,
   autoHotelImages,
   diagnosisSuggestion,
+  module,
+  discount,
 }: Props) {
   const [busy, setBusy] = useState<EditorialImageKind | null>(null);
   const [showAllCases, setShowAllCases] = useState(false);
@@ -101,12 +141,17 @@ export function EditorialProposalFields({
         <div>
           <label htmlFor="editorial-offer">Offer badge</label>
           <select id="editorial-offer" value={settings.offerType} onChange={(e) => onChange({ offerType: e.target.value as EditorialOfferType })}>
-            {EDITORIAL_OFFER_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {EDITORIAL_OFFER_LABELS[type]}
-              </option>
+            {EDITORIAL_OFFER_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.types.map((type) => (
+                  <option key={type} value={type}>
+                    {EDITORIAL_OFFER_LABELS[type]}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
+          <small className="hint">Sets the cover badge and the names of the price card and the discount row.</small>
         </div>
         <div>
           <label htmlFor="editorial-period">Travel period (printed as typed)</label>
@@ -136,10 +181,69 @@ export function EditorialProposalFields({
           are Ivoclar IPS e.max (adds the Ivoclar protocol slide)
         </label>
       )}
-      <p className="hint">
-        The discount on the proposal is the difference between the calculated total and the final price you set (per-visit or
-        total override). With no override, no discount is shown.
-      </p>
+
+      <div className="offer-section">
+        <h5>Discount</h5>
+        <small className="hint">
+          The proposal shows the original price crossed out, the discount row and “Save …” on the price card. The saving is
+          the calculated price minus the price the patient pays: your package discount below, plus any final-price override
+          you typed.
+        </small>
+        {discount}
+      </div>
+
+      <div className="offer-section">
+        <h5>Offer deadline</h5>
+        <div className="discount-row">
+          <label htmlFor="editorial-valid" className="sr-only">
+            Offer valid until
+          </label>
+          <input id="editorial-valid" className="discount-input" type="date" value={settings.validUntil} onChange={(e) => onChange({ validUntil: e.target.value })} />
+          <div className="chips">
+            {deadlines().map(([label, iso]) => (
+              <button type="button" key={label} className={`chip${settings.validUntil === iso ? ' active' : ''}`} onClick={() => onChange({ validUntil: iso })}>
+                {label}
+              </button>
+            ))}
+            {settings.validUntil && (
+              <button type="button" className="chip" onClick={() => onChange({ validUntil: '' })}>
+                No deadline
+              </button>
+            )}
+          </div>
+        </div>
+        <small className="hint">Printed under the price (“Offer valid until …”) and in the price-lock terms, in the proposal’s language.</small>
+      </div>
+
+      <div className="offer-section">
+        <h5>Offer conditions</h5>
+        <div className="check-grid">
+          {OFFER_TERMS.map((term: OfferTerm) => (
+            <label className="inline-check" key={term}>
+              <input type="checkbox" checked={settings.terms.includes(term)} onChange={(e) => onChange({ terms: toggled(settings.terms, term, e.target.checked) })} />
+              {OFFER_TERM_LABELS[term]}
+            </label>
+          ))}
+        </div>
+        <label htmlFor="editorial-term">Your own condition (in the proposal’s language) — optional</label>
+        <input id="editorial-term" value={settings.customTerm} onChange={(e) => onChange({ customTerm: e.target.value })} placeholder="e.g. Valid when booking with a deposit within 5 days" />
+        <small className="hint">Ticked conditions are listed under the price card on the cost slide.</small>
+      </div>
+
+      <div className="offer-section">
+        <h5>Gifts included in the offer</h5>
+        <div className="check-grid">
+          {OFFER_BONUSES_FOR[module].map((bonus: OfferBonus) => (
+            <label className="inline-check" key={bonus}>
+              <input type="checkbox" checked={settings.bonuses.includes(bonus)} onChange={(e) => onChange({ bonuses: toggled(settings.bonuses, bonus, e.target.checked) })} />
+              {OFFER_BONUS_LABELS[bonus]}
+            </label>
+          ))}
+        </div>
+        <label htmlFor="editorial-bonus">Your own gift (in the proposal’s language) — optional</label>
+        <input id="editorial-bonus" value={settings.customBonus} onChange={(e) => onChange({ customBonus: e.target.value })} placeholder="e.g. Free photo session of your new smile" />
+        <small className="hint">Each gift is its own row in the cost table: “Gift from the clinic — Free”. Gifts are not priced and do not change the total.</small>
+      </div>
 
       <label htmlFor="editorial-diagnosis">Doctor&apos;s diagnosis / clinical plan notes</label>
       <textarea

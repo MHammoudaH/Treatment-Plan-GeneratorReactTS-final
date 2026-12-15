@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DOCTORS, toEditorialDoctor, toPdfDoctor } from '../../data/doctors';
+import { DOCTORS, defaultLeadDoctorId, toEditorialDoctor, toPdfDoctor } from '../../data/doctors';
 import { useQuotation } from '../../context/QuotationContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatMoney } from '../../lib/formatMoney';
@@ -16,12 +16,15 @@ import { EditorialProposalFields } from '../EditorialProposalFields';
 import { editorialFromDental } from '../../lib/pdf/editorial/buildEditorialProposal';
 import { generateEditorialProposalPdf } from '../../lib/pdf/editorial/generateEditorialProposalPdf';
 import { dentalCaseCategory, dentalCasePhotos, defaultDentalCases, hotelPhotosForStays } from '../../data/clinicPhotos';
+import { PackageDiscountFields } from '../PackageDiscountFields';
+import { emptyPackageDiscount } from '../../lib/pricing/packageDiscount';
 
 export function Step4Confirm() {
   const { state, dispatch } = useQuotation();
   const { display } = state;
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
-  const [selectedDoctorIds, setSelectedDoctorIds] = useState<number[]>([]);
+  /** The doctor who leads the proposals: 'auto' follows the treatment (see defaultLeadDoctorId). */
+  const [leadChoice, setLeadChoice] = useState<'auto' | number>('auto');
   const [proposalOptionIndex, setProposalOptionIndex] = useState(0);
   const { user } = useAuth();
   const hasPhotos = state.patientPhotos.length > 0;
@@ -37,8 +40,26 @@ export function Step4Confirm() {
     veneers: presented?.veneer.count ?? 0,
     crowns: presented?.crown.count ?? 0,
   });
+  const autoLeadId = defaultLeadDoctorId({ implants: presented?.implant.count ?? 0, bridges: presented?.bridge.count ?? 0 });
+  const leadDoctor = DOCTORS.find((doctor) => doctor.id === (leadChoice === 'auto' ? autoLeadId : leadChoice)) ?? DOCTORS[0];
+  const autoLeadName = DOCTORS.find((doctor) => doctor.id === autoLeadId)?.name ?? '';
   const presentedVisits = presented ? (presented.visits === 2 && presented.visit2 ? [presented.visit1, presented.visit2] : [presented.visit1]) : [];
   const autoHotelImages = hotelPhotosForStays(presentedVisits.map((visit) => ({ id: visit.hotel.hotelId })));
+  const fx = display.currency === 'USD' ? 1 : display.fxRate;
+  const presentedResult = presented ? calculateOption(presented, display.currency, fx) : null;
+  const discountControl =
+    presented && presentedResult ? (
+      <PackageDiscountFields
+        title={state.options.length > 1 ? presented.name : undefined}
+        value={presented.packageDiscount ?? emptyPackageDiscount()}
+        onChange={(packageDiscount) => dispatch({ type: 'UPDATE_OPTION', id: presented.id, option: { ...presented, packageDiscount } })}
+        base={presentedResult.totals.packageDiscount?.base ?? presentedResult.totals.finalTotal - presentedResult.totals.flightTicket}
+        calculated={presentedResult.totals.calculatedTotal - presentedResult.totals.flightTicket}
+        extra={presentedResult.totals.flightTicket}
+        currency={display.currency}
+        money={(amount) => formatMoney(amount, display)}
+      />
+    ) : null;
 
   function handleSimplePdf() {
     const pdfData = buildQuotationPdfData(state);
@@ -70,7 +91,7 @@ export function Step4Confirm() {
   function handlePremiumPdf() {
     const pdfData = buildQuotationPdfData(state);
     if (state.notes.trim()) pdfData.notes = state.notes.trim();
-    const lead = DOCTORS.find((doctor) => selectedDoctorIds.includes(doctor.id));
+    const lead = leadDoctor;
     const optionIndex = Math.min(proposalOptionIndex, Math.max(0, pdfData.options.length - 1));
     const proposal = editorialFromDental(pdfData, {
       optionIndex,
@@ -87,8 +108,9 @@ export function Step4Confirm() {
 
   /** The original multi-page A4 Premium Proposal (every option, doctor cards, photos page). */
   function handleClassicPremiumPdf() {
-    const chosen = DOCTORS.filter((doctor) => selectedDoctorIds.includes(doctor.id));
-    const doctors = (chosen.length > 0 ? chosen : DOCTORS).map((doctor) => toPdfDoctor(doctor, state.patient.language));
+    // Both doctors, the lead doctor first.
+    const team = [leadDoctor, ...DOCTORS.filter((doctor) => doctor.id !== leadDoctor.id)];
+    const doctors = team.map((doctor) => toPdfDoctor(doctor, state.patient.language));
     const pdfData = buildQuotationPdfData(state);
     if (state.notes.trim()) pdfData.notes = state.notes.trim();
     // No more 3D implant map — the Photos section is built entirely from whatever the
@@ -103,7 +125,7 @@ export function Step4Confirm() {
   return (
     <section className="wizard-step">
       <h2>Confirmation</h2>
-      <p className="step-intro">Review the quotation, choose the doctors for the Premium Proposal team page, then generate the patient-facing PDFs.</p>
+      <p className="step-intro">Review the quotation, choose the lead doctor for the Premium Proposals, then generate the patient-facing PDFs.</p>
 
       <div className="confirmation-summary">
         <div className="summary-row">
@@ -134,22 +156,23 @@ export function Step4Confirm() {
         })}
       </div>
 
-      <h3>Doctor team (Premium Proposal)</h3>
-      <p className="hint">Pick the doctor(s) to feature — each option shows the name and specialty. Hold Ctrl (Cmd on Mac) to select more than one. The 16:9 proposal presents the first selected doctor (none selected: "our medical team"); the classic A4 proposal lists all selected (none selected: the full team).</p>
-      <label htmlFor="doctor-select">Doctors</label>
-      <select
-        id="doctor-select"
-        multiple
-        size={DOCTORS.length}
-        value={selectedDoctorIds.map(String)}
-        onChange={(e) => setSelectedDoctorIds(Array.from(e.target.selectedOptions, (option) => Number(option.value)))}
-      >
+      <h3>Lead doctor (Premium Proposals)</h3>
+      <p className="hint">
+        Dr. Umut Yağız usually treats crowns and veneers, Dr. Dt. Elvin Guliyev implants — each can do both. The lead doctor&apos;s
+        portrait and full CV are printed on the 16:9 proposal&apos;s doctor slide; the classic A4 proposal prints both doctors&apos; CVs,
+        the lead doctor first.
+      </p>
+      <div className="segmented lead-doctor" role="radiogroup" aria-label="Lead doctor">
+        <button type="button" role="radio" aria-checked={leadChoice === 'auto'} className={leadChoice === 'auto' ? 'active' : ''} onClick={() => setLeadChoice('auto')}>
+          Automatic — {autoLeadName}
+        </button>
         {DOCTORS.map((doctor) => (
-          <option key={doctor.id} value={doctor.id}>
-            {doctor.name} — {doctor.specialty}
-          </option>
+          <button type="button" role="radio" key={doctor.id} aria-checked={leadChoice === doctor.id} className={leadChoice === doctor.id ? 'active' : ''} onClick={() => setLeadChoice(doctor.id)}>
+            {doctor.name}
+          </button>
         ))}
-      </select>
+      </div>
+      <small className="hint">Automatic: Dr. Dt. Elvin Guliyev when the presented option has implants or a bridge, otherwise Dr. Umut Yağız.</small>
 
       <h3>Photos (classic A4 Premium Proposal)</h3>
       <p className="hint">
@@ -209,6 +232,8 @@ export function Step4Confirm() {
         caseCategoryLabel={caseCategory === 'implants' ? 'implants / full-mouth restoration' : caseCategory}
         autoHotelImages={autoHotelImages}
         diagnosisSuggestion={state.diagnosis.editedText || state.diagnosis.rawText}
+        module="dental"
+        discount={discountControl}
       />
 
       <SaveToRecordsOption state={state.recordSave} onChange={setRecordSave} status={recordSaver.status} />

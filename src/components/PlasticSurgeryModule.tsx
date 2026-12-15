@@ -20,6 +20,8 @@ import { editorialFromPlastic } from '../lib/pdf/editorial/buildEditorialProposa
 import { generateEditorialProposalPdf } from '../lib/pdf/editorial/generateEditorialProposalPdf';
 import { DEFAULT_EDITORIAL_SETTINGS, type EditorialImageKind, type EditorialSettings } from '../lib/pdf/editorial/types';
 import { hotelPhotosForStays } from '../data/clinicPhotos';
+import { PackageDiscountFields } from './PackageDiscountFields';
+import { applyPackageDiscount, emptyPackageDiscount, type PackageDiscountInput } from '../lib/pricing/packageDiscount';
 
 interface Props {
   onBack: () => void;
@@ -67,6 +69,7 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
   const [transferIncluded, setTransferIncluded] = useState(plan?.transferIncluded ?? true);
   const [packagePrice, setPackagePrice] = useState(plan?.packagePrice ?? false);
   const [manualTotal, setManualTotal] = useState(plan?.manualTotal ?? '');
+  const [packageDiscount, setPackageDiscount] = useState<PackageDiscountInput>(() => ({ ...emptyPackageDiscount(), ...plan?.packageDiscount }));
   const [page, setPage] = useNavValue<1 | 2>('plasticPage', 1);
   const [submitted, setSubmitted] = useState(false);
   // Per-item final price for procedures with no catalog price (`priceEur === null`) — entered
@@ -196,8 +199,11 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
     const calculated = subtotal;
     // A non-empty "Final total override" wins over the calculated total — this is the number
     // that goes on the proposal.
-    const finalTotal = manualTotal.trim() === '' ? calculated : Math.max(0, Number(manualTotal) || 0);
-    return { surgeryItems, surgeryTotal, hotel, hotelAuto, hotelNightly, transfer, subtotal, calculated, finalTotal };
+    const priced = manualTotal.trim() === '' ? calculated : Math.max(0, Number(manualTotal) || 0);
+    // The package discount (if any) comes off that price — see packageDiscount.ts.
+    const discount = applyPackageDiscount(priced, packageDiscount);
+    const finalTotal = discount.final;
+    return { surgeryItems, surgeryTotal, hotel, hotelAuto, hotelNightly, transfer, subtotal, calculated, priced, discount, finalTotal };
   }
 
   /** `editorial`: the 16:9 slide proposal; `classic`: the original A4 Premium Proposal. */
@@ -238,6 +244,7 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
         total,
         calculatedTotal: totals.calculated,
         hotelNightly: totals.hotelNightly,
+        packageDiscount: totals.discount.discount > 0 ? totals.discount : null,
       },
       gallery: combinedGallery(selectedItems),
     };
@@ -263,6 +270,7 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
       transferIncluded,
       packagePrice,
       manualTotal,
+      packageDiscount,
       priceOverrides,
       bmi: bmiValues,
       expectedWeightOverride,
@@ -542,8 +550,14 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
             <label htmlFor="plastic-total-override">Final total override ({currency}) — optional</label>
             <input id="plastic-total-override" type="number" min={0} step={0.01} value={manualTotal} onChange={(e) => setManualTotal(e.target.value)} placeholder="Leave empty to use the calculated total" />
             <div className="summary-row"><span>Calculated total</span><strong>{currency} {totals.calculated.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong></div>
+            {totals.discount.discount > 0 && (
+              <div className="summary-row">
+                <span>Package discount{totals.discount.percent !== null ? ` ${totals.discount.percent}%` : ''} (set in the Premium Proposal panel below)</span>
+                <strong>− {currency} {totals.discount.discount.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
+              </div>
+            )}
             <div className="summary-row summary-total">
-              <span>{manualTotal.trim() === '' ? 'Final total' : 'Final total (manual override)'}</span>
+              <span>{totals.discount.discount > 0 ? 'Final total (after the package discount)' : manualTotal.trim() === '' ? 'Final total' : 'Final total (manual override)'}</span>
               <strong>{currency} {totals.finalTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
             </div>
           </div>
@@ -606,6 +620,17 @@ export function PlasticSurgeryModule({ onBack, opened }: Props) {
             autoCases={combinedGallery(selectedItems).slice(0, 4)}
             caseCategoryLabel="the selected procedures"
             autoHotelImages={hotelPhotosForStays(hotelId ? [{ id: hotelId }] : [])}
+            module="plastic"
+            discount={
+              <PackageDiscountFields
+                value={packageDiscount}
+                onChange={setPackageDiscount}
+                base={totals.priced}
+                calculated={totals.calculated}
+                currency={currency}
+                money={(amount) => `${currency} ${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+              />
+            }
           />
           <p className="hint">Leave the travel period empty to print the travel date&apos;s month.</p>
           <SaveToRecordsOption state={recordSave} onChange={setRecordSave} status={recordSaver.status} />

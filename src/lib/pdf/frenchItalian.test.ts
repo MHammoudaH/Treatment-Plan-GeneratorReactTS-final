@@ -96,7 +96,7 @@ describe.each(LANGUAGES)('%s PDFs print no English', (language) => {
 describe.each(['Russian', 'Arabic'] as const)('%s dental PDFs stay in %s', (language) => {
   /** Latin text allowed in a non-Latin PDF: brands, contact details, currency and test data. */
   const allowed =
-    /Duty|Clinic|Istanbul|T[üu]rkiye|Turkey|dutyclinic|com|info|VIP|PDF|DENTAL|Medigma|Ivoclar|Emax|Straumann|Digital|Smile|Design|Dr|Murat|Vahap|Cin|Çin|Elvin|Guliyev|Vail|Aksoy|Tryp|Wyndham|Topkapi|Test|Patient|EUR|cc/g;
+    /Duty|Clinic|Istanbul|T[üu]rkiye|Turkey|dutyclinic|com|info|VIP|PDF|DENTAL|Medigma|Ivoclar|Emax|Straumann|Digital|Smile|Design|Dr|Dt|Umut|Ya[gğ][iı]z|Elvin|Guliyev|Özel|Altındiş|Güneşli|Erdem|Avrasyadent|Medical|AvroDent|Oral|and|Dental|Health|Center|Attelia|Kayseri|Turkey|Okan|Erciyes|Antalya|Istanbul|PhD|DDS|STS|YÖK|e\.max|CAD|Tryp|Wyndham|Topkapi|Test|Patient|EUR|cc/g;
   const latinLeft = (html: string) => visibleText(html).replace(allowed, ' ').match(/[A-Za-z]{3,}/);
 
   it('Simple Quotation', () => {

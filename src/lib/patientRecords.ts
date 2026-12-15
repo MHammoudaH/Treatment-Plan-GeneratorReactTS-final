@@ -43,6 +43,10 @@ function dentalOption(option: QuotationOption, currency: string): QuoteSnapshot[
       lines.push(`${which} — ${visit.hotel.name}, ${visit.hotel.nights} nights`);
     }
   });
+  if (totals.packageDiscount) {
+    const pct = totals.packageDiscount.percent !== null ? ` ${totals.packageDiscount.percent}%` : '';
+    lines.push(`Package discount${pct}: −${formatSnapshotMoney(totals.packageDiscount.discount, currency)}`);
+  }
   if (totals.flightTicket > 0) lines.push(`Flight ticket: ${formatSnapshotMoney(totals.flightTicket, currency)}`);
 
   return { name: option.name, lines, total: totals.total };
@@ -68,6 +72,10 @@ export function plasticQuoteSnapshot(input: PlasticPremiumInput): QuoteSnapshot 
     lines.push(`Hotel — ${input.hotelName}, ${input.hotelNights} nights: ${formatSnapshotMoney(amounts.hotel, currency)}`);
   }
   if (input.transferIncluded) lines.push(`Airport transfer: ${formatSnapshotMoney(amounts.transfer, currency)}`);
+  if (amounts.packageDiscount) {
+    const pct = amounts.packageDiscount.percent !== null ? ` ${amounts.packageDiscount.percent}%` : '';
+    lines.push(`Package discount${pct}: −${formatSnapshotMoney(amounts.packageDiscount.discount, currency)}`);
+  }
   return {
     module: 'plastic',
     pdf: 'premium',

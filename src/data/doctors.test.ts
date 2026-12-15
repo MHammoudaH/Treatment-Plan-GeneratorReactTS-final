@@ -1,34 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { DOCTORS, toPdfDoctor } from './doctors';
+import { DOCTORS, ELVIN_GULIYEV_ID, UMUT_YAGIZ_ID, defaultLeadDoctorId, toPdfDoctor } from './doctors';
+import { doctorCv } from './doctorProfiles';
+import { QUOTATION_LANGUAGES } from '../lib/pdf/types';
 
-const LANGUAGES = ['Russian', 'French', 'Italian', 'Spanish', 'Arabic'] as const;
+describe('the clinic’s doctors', () => {
+  it('only Dr. Umut Yağız and Dr. Dt. Elvin Guliyev', () => {
+    expect(DOCTORS.map((doctor) => doctor.name)).toEqual(['Dr. Umut Yağız', 'Dr. Dt. Elvin Guliyev']);
+  });
+
+  it('implants or a bridge are led by Dr. Elvin; crowns and veneers by Dr. Umut', () => {
+    expect(defaultLeadDoctorId({ implants: 4, bridges: 0 })).toBe(ELVIN_GULIYEV_ID);
+    expect(defaultLeadDoctorId({ implants: 0, bridges: 1 })).toBe(ELVIN_GULIYEV_ID);
+    expect(defaultLeadDoctorId({ implants: 0, bridges: 0 })).toBe(UMUT_YAGIZ_ID);
+  });
+});
 
 describe('toPdfDoctor', () => {
-  it('defaults to English and never translates the name', () => {
-    const doctor = DOCTORS[0];
-    const pdf = toPdfDoctor(doctor);
-    expect(pdf.name).toBe(doctor.name);
-    expect(pdf.specialty).toBe(doctor.specialty);
-    expect(pdf.bio).toContain(doctor.specialty);
-  });
-
-  it('every doctor has a translated specialty + bio for every supported non-English language', () => {
+  it('prints each doctor’s own full CV in every language, never the other doctor’s', () => {
     for (const doctor of DOCTORS) {
-      for (const language of LANGUAGES) {
+      for (const language of QUOTATION_LANGUAGES) {
         const pdf = toPdfDoctor(doctor, language);
-        expect(pdf.name).toBe(doctor.name); // name is still never translated
-        expect(pdf.specialty).toBeTruthy();
-        expect(pdf.specialty).not.toBe(doctor.specialty); // actually translated, not an English fallback
-        expect(pdf.bio).toBeTruthy();
-        expect(pdf.bio).not.toBe(doctor.specialty); // not silently falling back to the raw English specialty
+        const cv = doctorCv(doctor.id, language)!;
+        expect(pdf.name).toBe(doctor.name); // never translated
+        expect(pdf.specialty).toBe(cv.title);
+        expect(pdf.cv?.education).toEqual([...cv.education]);
+        expect(pdf.cv?.experience).toEqual([...cv.experience]);
+        expect(pdf.cv?.roleInTreatment).toBe(cv.roleInTreatment);
+        expect(pdf.photoUrl).toMatch(/^\/assets\/doctors\/dr-/);
       }
     }
-  });
-
-  it('a doctor with no translation for a language falls back to the English bio, never a blank card', () => {
-    const noTranslations = { ...DOCTORS[0], translations: undefined };
-    const pdf = toPdfDoctor(noTranslations, 'Russian');
-    expect(pdf.specialty).toBe(noTranslations.specialty);
-    expect(pdf.bio).toBeTruthy();
   });
 });

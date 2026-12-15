@@ -13,6 +13,7 @@ import type { PlasticCurrency } from './currencyRates';
 import type { QuotationLanguage } from './pdf/types';
 import { DEFAULT_EDITORIAL_SETTINGS, type EditorialSettings } from './pdf/editorial/types';
 import { createOptionInput } from './pricing/engine';
+import type { PackageDiscountInput } from './pricing/packageDiscount';
 import type { RecordSaveState } from './recordSaver';
 
 export interface DentalPlan {
@@ -51,6 +52,8 @@ export interface PlasticPlan {
   transferIncluded: boolean;
   packagePrice: boolean;
   manualTotal: string;
+  /** Package discount (absent in plans saved before it existed). */
+  packageDiscount?: PackageDiscountInput;
   priceOverrides: Record<string, string>;
   bmi: BmiValues;
   expectedWeightOverride: string;

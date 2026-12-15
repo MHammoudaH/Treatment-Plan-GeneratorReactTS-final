@@ -19,7 +19,8 @@ import { assetUrl } from '../../assetUrl';
 import { printHtmlDocument } from '../printHtml';
 import { EDITORIAL_CLINIC, EDITORIAL_LOGO } from './clinicFacts';
 import { getEditorialLabels, type EditorialLabels, type LeadText } from './labels';
-import type { EditorialLine, EditorialProposal } from './types';
+import { getOfferLabels } from './offerLabels';
+import { FESTIVE_OFFERS, type EditorialLine, type EditorialProposal } from './types';
 
 function esc(value: unknown): string {
   return String(value ?? '')
@@ -62,7 +63,10 @@ const keepRanges = (html: string): string => html.replace(/(\d)–(?=\d)/g, '$1\
 /** Escapes text; in Arabic, also isolates every Latin/number run left to right so prices,
  *  ranges and brand names never flip or scramble inside right-to-left text. A parenthesis
  *  whose partner lies outside the run stays outside it, so the right-to-left text mirrors it. */
-function textFor(rtl: boolean): (value: string) => string {
+/** Escapes `value` for HTML. In right-to-left text it isolates every Latin run (names, brands,
+ *  numbers) in a left-to-right `<bdi>`; in every language it keeps number ranges on one line.
+ *  Also used by the classic A4 proposal for the doctors' CVs. */
+export function textFor(rtl: boolean): (value: string) => string {
   if (!rtl) return (value) => keepRanges(esc(value));
   return (value) => {
     const text = String(value ?? '');
@@ -290,6 +294,19 @@ const CSS = `
   .price-card .save { color: var(--gold); font-size: 11pt; font-weight: 600; line-height: 1.4; }
   .price-card hr { border: 0; border-top: 1px solid rgba(255,255,255,.14); margin: 20px 0; }
   .price-card p { font-size: 10pt; line-height: 1.5; color: var(--ondark); }
+  .price-card .valid { margin-top: 8px; font-size: 9.5pt; font-weight: 700; letter-spacing: .06em; color: #fff; }
+  .price-col { display: flex; flex-direction: column; gap: 12px; }
+  .price-col.tight .price-card { padding: 22px 24px; }
+  .price-col.tight .price-card .amount { font-size: 38pt; margin: 6px 0; }
+  .price-col.tight .price-card hr { margin: 12px 0; }
+  .conditions { background: var(--card); border-radius: 16px; padding: 12px 18px; }
+  .conditions .eyebrow { margin-bottom: 4px; }
+  .conditions ul { list-style: none; margin: 0; padding: 0; }
+  .conditions li { position: relative; font-size: 8.8pt; line-height: 1.42; color: var(--ink2); padding-inline-start: 12px; margin-top: 3px; }
+  .conditions li::before { content: ''; position: absolute; inset-inline-start: 0; top: .55em; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+  .table tr.bonus td { color: var(--teal); }
+  .table tr.bonus td:first-child { color: var(--ink); }
+  .badge .pct { display: inline-block; margin-inline-start: 10px; padding: 2px 9px; border: 1px solid var(--gold); border-radius: 999px; letter-spacing: .06em; }
 
   /* 11 booking */
   .title-dark { font-family: var(--serif); font-weight: 700; font-size: 32pt; line-height: 1.12; color: #fff; margin-top: 10px; }
@@ -304,7 +321,7 @@ const CSS = `
   .footer .meta { font-size: 9.5pt; color: #8E9BAE; margin-top: 4px; }
 
   /* Arabic: no letter-spacing (it breaks the joined script) */
-  html[lang="ar"] .tag, html[lang="ar"] .badge, html[lang="ar"] .eyebrow, html[lang="ar"] .kpis span, html[lang="ar"] .cover-meta, html[lang="ar"] .assessment span, html[lang="ar"] .doctor-title { letter-spacing: 0; }
+  html[lang="ar"] .tag, html[lang="ar"] .badge, html[lang="ar"] .eyebrow, html[lang="ar"] .kpis span, html[lang="ar"] .cover-meta, html[lang="ar"] .assessment span, html[lang="ar"] .doctor-title, html[lang="ar"] .price-card .valid, html[lang="ar"] .badge .pct { letter-spacing: 0; }
   .diagnosis[dir="rtl"] { font-family: 'Cairo', 'Amiri', 'Tajawal', Arial, sans-serif; line-height: 1.75; }
   html[lang="ar"] .item, html[lang="ar"] .card p, html[lang="ar"] .term p { line-height: 1.7; }
 `;
@@ -396,7 +413,9 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   const rtl = p.language === 'Arabic';
   const t = textFor(rtl);
   const offer = L.offers[p.offerType];
-  const festive = p.offerType === 'holiday' || p.offerType === 'christmas';
+  const O = getOfferLabels(p.language);
+  const festive = FESTIVE_OFFERS.includes(p.offerType);
+  const pct = p.price.percent ? O.percentOff(p.price.percent) : '';
   const period = p.travelPeriod;
   const listSep = rtl ? '، ' : ', ';
   const [qOpen, qClose] = L.quotes;
@@ -425,7 +444,7 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
     <div class="cover-meta">${t([L.cover.city, period].filter(Boolean).join(' · '))}</div>
   </div>
   <div class="cover-hero">
-    <div class="badge">${t(offer.badge)}</div>
+    <div class="badge">${t(offer.badge)}${pct ? `<span class="pct">${amount(pct)}</span>` : ''}</div>
     <div class="rule"></div>
     <h1>${t(title)}</h1>
     <p class="sub">${t(V.subtitle(festive))}</p>
@@ -694,12 +713,22 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
     const [service, calculation] = lineText(line, p, L);
     return `<tr><td>${t(service)}</td><td>${t(calculation)}</td><td class="num">${costCell(line)}</td></tr>`;
   });
+  // Gifts of the offer: their own rows, marked free (never priced, never in the total).
+  const gifts = [...p.offer.bonuses.map((bonus) => O.bonuses[bonus]), ...(p.offer.customBonus ? [p.offer.customBonus] : [])];
+  for (const gift of gifts) {
+    tableRows.push(`<tr class="bonus"><td>${t(gift)}</td><td>${t(O.bonusCalc)}</td><td class="num">${t(O.bonusFree)}</td></tr>`);
+  }
   if (p.price.savings && p.price.original) {
+    const discountLabel = pct ? `${t(offer.discountRow)} (${amount(pct)})` : t(offer.discountRow);
     tableRows.push(`<tr class="summary"><td colspan="2">${t(L.cost.original)}</td><td class="num"><s>${amount(p.price.original)}</s></td></tr>`);
-    tableRows.push(`<tr class="summary discount"><td colspan="2">${t(offer.discountRow)}</td><td class="num"><bdi dir="ltr">− ${esc(p.price.savings)}</bdi></td></tr>`);
+    tableRows.push(`<tr class="summary discount"><td colspan="2">${discountLabel}</td><td class="num"><bdi dir="ltr">− ${esc(p.price.savings)}</bdi></td></tr>`);
   } else {
     tableRows.push(`<tr class="summary"><td colspan="2">${t(L.cost.total)}</td><td class="num">${amount(p.price.final)}</td></tr>`);
   }
+  const conditions = [
+    ...p.offer.terms.map((term) => (term === 'travelWindow' ? O.travelWindow(period) : O.terms[term])),
+    ...(p.offer.customTerm ? [p.offer.customTerm] : []),
+  ];
   const slide10 = `
 <section class="slide">
   ${head(L.cost.title(festive), L.eyebrows.cost)}
@@ -712,13 +741,17 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
         </table></div>
         <p class="caption">${t(p.variant === 'aesthetic' ? L.cost.captionMockup : L.cost.caption)}</p>
       </div>
-      <div class="price-card">
-        <div class="logo-mask" role="img" aria-label="Duty Clinic"></div>
-        <div class="eyebrow">${t(p.price.savings ? offer.priceCard : L.cost.packagePrice)}</div>
-        <div class="amount">${amount(p.price.final)}</div>
-        ${p.price.savings ? `<div class="save">${t(L.cost.savings(p.price.savings))}</div>` : ''}
-        <hr>
-        <p>${t(p.price.deposit ? L.cost.deposit(p.price.final, p.price.deposit) : L.cost.noDeposit(p.price.final))}</p>
+      <div class="price-col${conditions.length ? ' tight' : ''}">
+        <div class="price-card">
+          <div class="logo-mask" role="img" aria-label="Duty Clinic"></div>
+          <div class="eyebrow">${t(p.price.savings ? offer.priceCard : L.cost.packagePrice)}</div>
+          <div class="amount">${amount(p.price.final)}</div>
+          ${p.price.savings ? `<div class="save">${t(O.savings(p.price.savings, p.price.percent))}</div>` : ''}
+          ${p.offer.validUntil ? `<div class="valid">${t(O.validUntil(p.offer.validUntil))}</div>` : ''}
+          <hr>
+          <p>${t(p.price.deposit ? L.cost.deposit(p.price.final, p.price.deposit) : L.cost.noDeposit(p.price.final))}</p>
+        </div>
+        ${conditions.length ? `<div class="conditions"><div class="eyebrow">${t(O.conditionsTitle)}</div><ul>${conditions.map((c) => `<li>${t(c)}</li>`).join('')}</ul></div>` : ''}
       </div>
     </div>
   </div>
@@ -734,7 +767,10 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
   </div>
   <div class="body" style="justify-content:flex-start">
     <div class="terms">
-      <div class="term"><h3>${t(L.booking.cards[0])}</h3><p>${t(p.price.deposit ? L.booking.priceLock(p.price.final, p.price.deposit, festive) : L.booking.priceLockNoDeposit(p.price.final))}</p></div>
+      <div class="term"><h3>${t(L.booking.cards[0])}</h3><p>${t(
+        (p.price.deposit ? L.booking.priceLock(p.price.final, p.price.deposit, festive) : L.booking.priceLockNoDeposit(p.price.final)) +
+          (p.offer.validUntil ? ` ${O.validUntil(p.offer.validUntil)}.` : ''),
+      )}</p></div>
       <div class="term"><h3>${t(L.booking.cards[1])}</h3><p>${t(V.refund)}</p></div>
       <div class="term"><h3>${t(L.booking.cards[2])}</h3><p>${t(L.booking.confirmation(period, Boolean(years), Boolean(p.price.deposit)))}</p></div>
     </div>

@@ -39,7 +39,13 @@ function referenceState(language: QuotationLanguage = 'Russian', overrides: Part
   };
 }
 
-const HOLIDAY: EditorialSettings = { offerType: 'holiday', travelPeriod: 'начало февраля 2027', deposit: 450, emaxMaterial: true, diagnosis: '' };
+const HOLIDAY: EditorialSettings = {
+  ...DEFAULT_EDITORIAL_SETTINGS,
+  offerType: 'holiday',
+  travelPeriod: 'начало февраля 2027',
+  deposit: 450,
+  emaxMaterial: true,
+};
 const ELVIN = DOCTORS.find((doctor) => doctor.name === 'Dr. Dt. Elvin Guliyev')!;
 
 function dentalHtml(language: QuotationLanguage, settings: EditorialSettings = HOLIDAY, state = referenceState(language), lead = UMUT) {
@@ -68,7 +74,7 @@ describe('editorial proposal — the clinic reference (Russian)', () => {
   const { proposal, html } = dentalHtml('Russian');
 
   it('reads prices straight from the engine: €3 600 final, €3 995 original, €395 saved', () => {
-    expect(proposal.price).toEqual({ final: `€3${NBSP}600`, original: `€3${NBSP}995`, savings: `€395`, deposit: `€450` });
+    expect(proposal.price).toEqual({ final: `€3${NBSP}600`, original: `€3${NBSP}995`, savings: `€395`, percent: null, deposit: `€450` });
     expect(proposal.variant).toBe('aesthetic');
   });
 
@@ -125,7 +131,7 @@ describe('editorial proposal — the clinic reference (Russian)', () => {
     expect(html).toContain(`url("${EDITORIAL_LOGO}")`); // the one-colour logo (signature, price card)
     const slides = html.split('<section class="slide').slice(1);
     expect(slides.map((slide) => slide.includes('class="slide-mark"'))).toEqual([false, ...Array(9).fill(true), false]);
-    expect(slides[9]).toContain('<div class="price-card">\n        <div class="logo-mask"');
+    expect(slides[9]).toMatch(/<div class="price-card">\s*<div class="logo-mask"/);
     expect(html).toContain('/assets/doctors/dr-umut-yagiz.jpg');
     expect(html).toContain('Стоматолог-эстетист и ортопед');
   });
@@ -298,5 +304,112 @@ describe('editorial proposal — bidi details', () => {
   it('Arabic ends a run at "·", so an Arabic travel period and the nights stay apart', () => {
     const { html } = dentalHtml('Arabic', { ...DEFAULT_EDITORIAL_SETTINGS, travelPeriod: 'فبراير 2027' });
     expect(html).toContain('فبراير <bdi dir="ltr">2027</bdi> · <bdi dir="ltr">7</bdi> ليالٍ');
+  });
+});
+
+describe('editorial proposal — package discount and offer', () => {
+  /** The reference case without its visit override, 10% off rounded down to the nearest 5… */
+  function discounted(language: QuotationLanguage, percent = 10, roundTo: 1 | 10 | 50 | 100 = 1) {
+    const state = referenceState(language);
+    state.options[0].visit1.overrideTotal = null;
+    state.options[0].packageDiscount = { mode: 'percent', percent, amount: null, roundTo };
+    return state;
+  }
+  const OFFER: EditorialSettings = {
+    ...HOLIDAY,
+    offerType: 'christmas',
+    validUntil: '2027-01-31',
+    terms: ['fullPackage', 'travelWindow', 'notCombinable'],
+    customTerm: 'Book within 5 days',
+    bonuses: ['whitening', 'garment'],
+    customBonus: 'Smile photo session',
+  };
+
+  it('10% off €3 995: original, saving and percentage on the cover, the table and the price card', () => {
+    const { proposal, html } = dentalHtml('English', OFFER, discounted('English'));
+    expect(proposal.price).toEqual({ final: '€3,595', original: '€3,995', savings: '€400', percent: 10, deposit: '€450' });
+    expect(html).toContain('<span class="pct"><bdi dir="ltr">−10%</bdi></span>');
+    expect(html).toContain('Special Christmas discount (<bdi dir="ltr">−10%</bdi>)');
+    expect(html).toContain('Save €400 (10%) compared with the original price');
+    expect(html).toContain('Offer valid until 31 January 2027');
+  });
+
+  it('rounding down to 100 gives €3 500 and a bigger saving', () => {
+    const { proposal } = dentalHtml('English', OFFER, discounted('English', 10, 100));
+    expect(proposal.price.final).toBe('€3,500');
+    expect(proposal.price.savings).toBe('€495');
+  });
+
+  it('a visit override plus a percentage: the saving is the whole difference, no percentage printed', () => {
+    const state = referenceState('English');
+    state.options[0].packageDiscount = { mode: 'percent', percent: 10, amount: null, roundTo: 1 };
+    const { proposal, html } = dentalHtml('English', OFFER, state);
+    // 3 600 override − 10% = 3 240; saving from the calculated 3 995.
+    expect(proposal.price).toMatchObject({ final: '€3,240', original: '€3,995', savings: '€755', percent: null });
+    expect(html).not.toContain('class="pct"');
+  });
+
+  it('conditions, the coordinator’s own condition and gifts (only the module’s own) are printed', () => {
+    const { proposal, html } = dentalHtml('English', OFFER, discounted('English'));
+    expect(proposal.offer.bonuses).toEqual(['whitening']);
+    expect(html).toContain('Offer conditions');
+    expect(html).toContain('Valid for treatment in the period: начало февраля 2027.');
+    expect(html).toContain('Cannot be combined with other offers or discounts.');
+    expect(html).toContain('Book within 5 days');
+    expect(html).toContain('Professional teeth whitening');
+    expect(html).not.toContain('compression garment');
+    expect(html).toContain('Smile photo session');
+    expect(html).toContain('<tr class="bonus">');
+    expect(html).toContain(' Offer valid until 31 January 2027.</p>');
+  });
+
+  it('every language prints the offer (badge, percentage, deadline, conditions, gifts)', () => {
+    for (const language of QUOTATION_LANGUAGES) {
+      for (const offerType of ['limited', 'earlyBooking', 'referral', 'loyalty', 'newYear', 'eid', 'summer', 'blackFriday'] as const) {
+        const { html } = dentalHtml(language, { ...OFFER, offerType }, discounted(language));
+        expect(html, `${language} ${offerType}`).toContain('class="pct"');
+        expect(html, `${language} ${offerType}`).toContain('2027');
+        expect(html, `${language} ${offerType}`).toContain('<tr class="bonus">');
+        expect(slideCount(html), `${language} ${offerType}`).toBe(11);
+      }
+    }
+  });
+
+  it('Russian and Arabic wording', () => {
+    expect(dentalHtml('Russian', OFFER, discounted('Russian')).html).toContain('Предложение действует до 31 января 2027');
+    const ar = dentalHtml('Arabic', { ...OFFER, offerType: 'eid' }, discounted('Arabic')).html;
+    expect(ar).toContain('عرض العيد');
+    expect(ar).toContain('هدية من العيادة');
+  });
+
+  it('plastic: the module’s total already includes the discount; the percentage shows when it is the whole saving', () => {
+    const proposal = editorialFromPlastic(
+      {
+        items: [{ id: 'rhino', name: 'Rhinoplasty', category: 'Face', priceEur: 3000, stay: '', hospitalStay: '' } as unknown as PlasticSurgeryItem],
+        patientName: 'Test',
+        language: 'English',
+        currency: 'EUR',
+        doctorName: '',
+        travelDate: '',
+        coordinatorNote: '',
+        hotelName: null,
+        hotelNights: 0,
+        transferIncluded: false,
+        packagePrice: false,
+        weight: null,
+        amounts: {
+          surgeryItems: [{ name: 'Rhinoplasty', amount: 3000 }],
+          hotel: 0,
+          transfer: 0,
+          total: 2700,
+          calculatedTotal: 3000,
+          packageDiscount: { base: 3000, discount: 300, final: 2700, percent: 10 },
+        },
+        gallery: [],
+      },
+      { settings: { ...OFFER }, caseImages: [], hotelImages: [], coordinatorName: '' },
+    );
+    expect(proposal.price).toMatchObject({ final: '€2,700', savings: '€300', percent: 10 });
+    expect(proposal.offer.bonuses).toEqual(['garment']);
   });
 });

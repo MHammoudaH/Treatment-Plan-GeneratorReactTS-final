@@ -25,6 +25,8 @@ import {
 import type { QuotationVisit } from '../../lib/pdf/types';
 import type { DisplaySettings } from '../../types/wizard';
 import { NumberField } from '../NumberField';
+import { PackageDiscountFields } from '../PackageDiscountFields';
+import { emptyPackageDiscount } from '../../lib/pricing/packageDiscount';
 
 interface Props {
   option: OptionInput;
@@ -325,13 +327,31 @@ export function OptionCard({ option, onChange, onRemove, display, removable }: P
         </small>
       </div>
 
+      {/* PACKAGE DISCOUNT — % or fixed amount off the visits' totals (never the flight ticket) */}
+      <PackageDiscountFields
+        value={option.packageDiscount ?? emptyPackageDiscount()}
+        onChange={(packageDiscount) => patch({ packageDiscount })}
+        base={result.totals.packageDiscount?.base ?? result.totals.finalTotal - result.totals.flightTicket}
+        calculated={result.totals.calculatedTotal - result.totals.flightTicket}
+        extra={result.totals.flightTicket}
+        currency={display.currency}
+        money={money}
+      />
+
       {/* TREATMENT PLAN TOTAL — always the sum of each visit's own final total + flight ticket */}
       <div className="option-total">
         <span>Calculated total</span>
         <strong>{money(result.totals.calculatedTotal)}</strong>
       </div>
       <div className="option-total">
-        <span>Final total{result.totals.finalTotal !== result.totals.calculatedTotal ? ' (after visit overrides)' : ''}</span>
+        <span>
+          Final total
+          {result.totals.packageDiscount
+            ? ` (after the package discount${result.totals.packageDiscount.percent !== null ? ` of ${result.totals.packageDiscount.percent}%` : ''})`
+            : result.totals.finalTotal !== result.totals.calculatedTotal
+              ? ' (after visit overrides)'
+              : ''}
+        </span>
         <strong className="option-subtotal">{money(result.totals.finalTotal)}</strong>
       </div>
 
@@ -551,7 +571,7 @@ function VisitFields({
           onChange={(e) => onChange({ overrideTotal: overrideFromInput(e.target.value) })}
         />
         <div className="summary-row visit-final-total">
-          <span>Final total</span>
+          <span>Final total{computed.packageDiscount ? ` (incl. − ${money(computed.packageDiscount)} package discount)` : ''}</span>
           <strong>{money(computed.finalTotal)}</strong>
         </div>
       </div>

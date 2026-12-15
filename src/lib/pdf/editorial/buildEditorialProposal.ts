@@ -4,8 +4,9 @@
  *  - a plastic `PlasticPremiumInput` (every figure comes from the plastic module's own totals).
  *
  * Nothing here prices anything. Amounts are only formatted for the proposal's language; the one
- * derived figure, the discount, is the difference between the two totals the engine already
- * produced (`calculatedTotal` before the coordinator's override, `finalTotal` after it).
+ * derived figure, the saving, is the difference between the two totals the engine already
+ * produced (`calculatedTotal` before the coordinator's overrides and package discount,
+ * `finalTotal` after them).
  */
 import { HTML_LANG, type QuotationDisplayOptions, type QuotationLanguage, type QuotationPdfData, type QuotationVisit, type TreatmentLineItem } from '../types';
 import type { PlasticPremiumInput } from '../plastic/generatePlasticPremiumPdf';
@@ -18,6 +19,7 @@ import type {
   EditorialDoctor,
   EditorialLine,
   EditorialLineKind,
+  EditorialOffer,
   EditorialPrice,
   EditorialProposal,
   EditorialSettings,
@@ -57,6 +59,26 @@ export function formatTravelMonth(iso: string, language: QuotationLanguage): str
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
+/** Day, month and year of an ISO date in `language`, e.g. "31 January 2027"; '' when not set. */
+export function formatOfferDate(iso: string, language: QuotationLanguage): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  const locale = language === 'Arabic' ? 'ar-u-nu-latn' : language === 'English' ? 'en-GB' : HTML_LANG[language];
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
+function offerOf(settings: EditorialSettings, language: QuotationLanguage, module: 'dental' | 'plastic'): EditorialOffer {
+  const allowed = module === 'dental' ? ['whitening', 'cleaning', 'ctScan', 'extraNight'] : ['garment', 'massage', 'extraNight'];
+  return {
+    validUntil: formatOfferDate(settings.validUntil ?? '', language),
+    terms: [...(settings.terms ?? [])],
+    customTerm: (settings.customTerm ?? '').trim(),
+    bonuses: (settings.bonuses ?? []).filter((bonus) => allowed.includes(bonus)),
+    customBonus: (settings.customBonus ?? '').trim(),
+  };
+}
+
 /** The pasted diagnosis with its line breaks kept: Windows line endings normalized, trailing
  *  spaces and blank lines at either end removed. */
 function cleanDiagnosis(text: string | undefined): string {
@@ -75,14 +97,29 @@ function discountOf(calculated: number | null | undefined, final: number): numbe
   return difference > 0 ? difference : 0;
 }
 
-function priceBlock(final: number, calculated: number | null | undefined, deposit: number | null, money: (n: number) => string): EditorialPrice {
+/** `percent`: the package-discount percentage when it is the whole saving, else null. */
+function priceBlock(
+  final: number,
+  calculated: number | null | undefined,
+  deposit: number | null,
+  money: (n: number) => string,
+  percent: number | null = null,
+): EditorialPrice {
   const savings = discountOf(calculated, final);
   return {
     final: money(final),
     original: savings > 0 && calculated !== null && calculated !== undefined ? money(calculated) : null,
     savings: savings > 0 ? money(savings) : null,
+    percent: savings > 0 ? percent : null,
     deposit: deposit !== null && deposit > 0 ? money(deposit) : null,
   };
+}
+
+/** The coordinator's percentage, when nothing but the package discount lowered the price
+ *  (`priced` is the package total before the discount and `calculated` before any override). */
+function wholeSavingPercent(discount: { base: number; percent: number | null } | null | undefined, calculated: number): number | null {
+  if (!discount || discount.percent === null) return null;
+  return Math.abs(discount.base - calculated) < 0.005 ? discount.percent : null;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -258,7 +295,14 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
     stays,
     transfers,
     lines,
-    price: priceBlock(totals.finalTotal, totals.calculatedTotal, options.settings.deposit, money),
+    price: priceBlock(
+      totals.finalTotal,
+      totals.calculatedTotal,
+      options.settings.deposit,
+      money,
+      wholeSavingPercent(totals.packageDiscount, totals.calculatedTotal - totals.flightTicket),
+    ),
+    offer: offerOf(options.settings, language, 'dental'),
     warrantyYears: treatment.veneers.quantity > 0 ? EDITORIAL_CLINIC.veneerWarrantyYears : null,
     coordinatorName: options.coordinatorName.trim(),
     notes: data.notes?.trim() ?? '',
@@ -343,7 +387,14 @@ export function editorialFromPlastic(input: PlasticPremiumInput, options: Plasti
     stays,
     transfers,
     lines,
-    price: priceBlock(input.amounts.total, input.amounts.calculatedTotal, options.settings.deposit, money),
+    price: priceBlock(
+      input.amounts.total,
+      input.amounts.calculatedTotal,
+      options.settings.deposit,
+      money,
+      wholeSavingPercent(input.amounts.packageDiscount, input.amounts.calculatedTotal ?? input.amounts.total),
+    ),
+    offer: offerOf(options.settings, language, 'plastic'),
     warrantyYears: null,
     coordinatorName: options.coordinatorName.trim(),
     notes: input.coordinatorNote.trim(),
