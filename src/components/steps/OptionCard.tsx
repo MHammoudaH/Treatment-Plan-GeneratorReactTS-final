@@ -33,6 +33,7 @@ interface Props {
   onChange: (next: OptionInput) => void;
   onRemove: () => void;
   display: DisplaySettings;
+  eurToUsdRate: number;
   removable: boolean;
 }
 
@@ -53,9 +54,9 @@ function categoryOf(proc: ProcedureCatalogItem): ProcedureCategory {
  *  them in the dental quotation was confusing/redundant with that module. */
 const DENTAL_PROCEDURES = PRICING.procedures.filter((p) => categoryOf(p) === 'Dental');
 
-export function OptionCard({ option, onChange, onRemove, display, removable }: Props) {
+export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, removable }: Props) {
   const fxRate = display.currency === 'USD' ? 1 : display.fxRate;
-  const result = useMemo(() => calculateOption(option, display.currency, fxRate), [option, display.currency, fxRate]);
+  const result = useMemo(() => calculateOption(option, display.currency, fxRate, eurToUsdRate), [option, display.currency, fxRate]);
   const implantCatalog = PRICING.implants.find((i) => i.id === option.implant.itemId) ?? null;
 
   function patch(partial: Partial<OptionInput>) {
@@ -88,7 +89,7 @@ export function OptionCard({ option, onChange, onRemove, display, removable }: P
 
   const money = (value: number) => formatMoney(value, display);
   const priceLabel = (price: PriceValue) => {
-    const v = priceFor(price, display.currency, fxRate);
+    const v = priceFor(price, display.currency, fxRate, eurToUsdRate);
     return v === null ? `${display.currency} price not configured` : money(v);
   };
   /** Reference/status text shown next to a procedure that has no price configured for the
@@ -135,7 +136,7 @@ export function OptionCard({ option, onChange, onRemove, display, removable }: P
               </option>
             ))}
           </select>
-          {implantCatalog && priceFor(implantCatalog.price, display.currency, fxRate) === null && option.implant.finalUnitPriceOverride === null && (
+          {implantCatalog && priceFor(implantCatalog.price, display.currency, fxRate, eurToUsdRate) === null && option.implant.finalUnitPriceOverride === null && (
             <p className="config-warning">
               {display.currency} price not configured for {implantCatalog.displayName ?? implantCatalog.name}. Enter a final unit
               price override below, or configure the {display.currency} price in the pricing catalog.
@@ -149,7 +150,7 @@ export function OptionCard({ option, onChange, onRemove, display, removable }: P
               disabled={option.implant.finalUnitPriceOverride !== null}
               onChange={(e) => patch({ implant: { ...option.implant, markupPercent: Number(e.target.value) } })}
             >
-              {markupPresetsForPrice(implantCatalog?.price.usd ?? 0).map((pct) => (
+              {markupPresetsForPrice(implantCatalog?.price.eur ?? 0).map((pct) => (
                 <option key={pct} value={pct}>
                   {pct}%
                 </option>
@@ -295,6 +296,7 @@ export function OptionCard({ option, onChange, onRemove, display, removable }: P
         money={money}
         currency={display.currency}
         fxRate={fxRate}
+        eurToUsdRate={eurToUsdRate}
       />
 
       {option.visits === 2 && option.visit2 && result.visits.visit2 && (
@@ -306,6 +308,7 @@ export function OptionCard({ option, onChange, onRemove, display, removable }: P
           money={money}
           currency={display.currency}
           fxRate={fxRate}
+          eurToUsdRate={eurToUsdRate}
           showProsthesis={false}
         />
       )}
@@ -418,7 +421,7 @@ function ProductFields({
           </option>
         ))}
       </select>
-      {item && priceFor(item.price, display.currency, display.currency === 'USD' ? 1 : display.fxRate) === null && selection.finalUnitPriceOverride === null && (
+      {item && priceFor(item.price, display.currency, display.currency === 'USD' ? 1 : display.fxRate, eurToUsdRate) === null && selection.finalUnitPriceOverride === null && (
         <p className="config-warning">
           {display.currency} price not configured for {item.displayName ?? item.name}. Enter a final unit price override below,
           or configure the {display.currency} price in the pricing catalog.
@@ -432,7 +435,7 @@ function ProductFields({
           disabled={selection.finalUnitPriceOverride !== null}
           onChange={(e) => onChange({ ...selection, markupPercent: Number(e.target.value) })}
         >
-          {markupPresetsForPrice(item?.price.usd ?? 0).map((pct) => (
+          {markupPresetsForPrice(item?.price.eur ?? 0).map((pct) => (
             <option key={pct} value={pct}>
               {pct}%
             </option>
@@ -460,6 +463,7 @@ function VisitFields({
   money,
   currency,
   fxRate,
+  eurToUsdRate,
   showProsthesis = true,
 }: {
   title: string;
@@ -471,6 +475,7 @@ function VisitFields({
   /** USD → `currency` reference rate (1 for USD) — hotel/transfer/prosthesis are USD-only, so
    *  option labels here need converting before formatting (see engine.ts's module doc). */
   fxRate: number;
+  eurToUsdRate: number;
   /** Visit 2 never carries a prosthesis charge — it's delivered once, on Visit 1. */
   showProsthesis?: boolean;
 }) {
@@ -520,9 +525,9 @@ function VisitFields({
 
       <div className="visit-services">
         <label>VIP transfer</label>
-        <select value={visit.transfer.selectedUsd} onChange={(e) => patchTransfer({ selectedUsd: Number(e.target.value) })}>
+        <select value={visit.transfer.selectedEur ?? 0} onChange={(e) => patchTransfer({ selectedEur: Number(e.target.value), selectedUsd: 0 })}>
           <option value={0}>Free</option>
-          <option value={150}>{money(150 * fxRate)}</option>
+          <option value={140}>{currency === 'EUR' ? '€140' : money(140 * eurToUsdRate * fxRate)}</option>
         </select>
         <input
           type="number"
