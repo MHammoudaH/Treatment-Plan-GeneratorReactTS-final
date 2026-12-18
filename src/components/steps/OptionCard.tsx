@@ -529,9 +529,22 @@ function VisitFields({
 
       <div className="visit-services">
         <label>VIP transfer</label>
-        <select value={visit.transfer.selectedEur ?? (visit.transfer.selectedUsd > 0 ? 140 : 0)} onChange={(e) => patchTransfer({ selectedEur: Number(e.target.value), selectedUsd: 0 })}>
+        <select
+          value={visit.transfer.selectedEur ?? visit.transfer.selectedUsd}
+          onChange={(e) => {
+            const value = Number(e.target.value);
+            if (visit.transfer.selectedEur === undefined && value === visit.transfer.selectedUsd && value > 0) {
+              patchTransfer({ selectedUsd: value, selectedEur: undefined });
+            } else {
+              patchTransfer({ selectedEur: value, selectedUsd: 0 });
+            }
+          }}
+        >
           <option value={0}>Free</option>
           <option value={140}>{currency === 'EUR' ? '€140' : money(140 * eurToUsdRate * fxRate)}</option>
+          {visit.transfer.selectedEur === undefined && visit.transfer.selectedUsd > 0 && (
+            <option value={visit.transfer.selectedUsd}>Legacy saved rate — {money(visit.transfer.selectedUsd * fxRate)}</option>
+          )}
         </select>
         <input
           type="number"
