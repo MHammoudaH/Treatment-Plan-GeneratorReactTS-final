@@ -180,6 +180,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
           onChange={(crown) => patch({ crown })}
           display={display}
           priceLabel={priceLabel}
+          eurToUsdRate={eurToUsdRate}
         />
       </div>
 
@@ -196,6 +197,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
           onChange={(veneer) => patch({ veneer })}
           display={display}
           priceLabel={priceLabel}
+          eurToUsdRate={eurToUsdRate}
         />
       </div>
 
@@ -394,6 +396,7 @@ function ProductFields({
   onChange,
   display,
   priceLabel,
+  eurToUsdRate,
 }: {
   title: string;
   countLabel: string;
@@ -404,6 +407,7 @@ function ProductFields({
   onChange: (next: ProductSelection) => void;
   display: DisplaySettings;
   priceLabel: (price: PriceValue) => string;
+  eurToUsdRate: number;
 }) {
   const item = catalog.find((c) => c.id === selection.itemId) ?? null;
   return (
@@ -533,7 +537,7 @@ function VisitFields({
           type="number"
           min={0}
           step={0.01}
-          placeholder="Final override (USD)"
+          placeholder={`Final override (${currency})`}
           value={visit.transfer.finalPriceOverride ?? ''}
           onChange={(e) => patchTransfer({ finalPriceOverride: overrideFromInput(e.target.value) })}
         />
