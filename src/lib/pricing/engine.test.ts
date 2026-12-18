@@ -134,6 +134,12 @@ describe('implant/crown/bridge quantities are independent (§1-4, §23 #1-6)', (
 
 
 describe('EUR transfer pricing', () => {
+  it('new quotations default to the €140 EUR transfer, not the legacy USD amount', () => {
+    const option = createOptionInput('new-transfer', 'New transfer');
+    expect(option.visit1.transfer.selectedEur).toBe(140);
+    expect(option.visit1.transfer.selectedUsd).toBe(0);
+  });
+
   it('keeps the standard transfer at €140 and converts it to other display currencies', () => {
     const option = baseOption({
       visits: 1,
