@@ -421,7 +421,7 @@ function ProductFields({
         <option value="">{placeholder}</option>
         {catalog.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.displayName ?? c.name} — {priceLabel(c.price)}
+            {c.displayName ?? c.name} — {c.priceNote ?? priceLabel(c.price)}
           </option>
         ))}
       </select>
@@ -529,7 +529,7 @@ function VisitFields({
 
       <div className="visit-services">
         <label>VIP transfer</label>
-        <select value={visit.transfer.selectedEur ?? 0} onChange={(e) => patchTransfer({ selectedEur: Number(e.target.value), selectedUsd: 0 })}>
+        <select value={visit.transfer.selectedEur ?? (visit.transfer.selectedUsd > 0 ? 140 : 0)} onChange={(e) => patchTransfer({ selectedEur: Number(e.target.value), selectedUsd: 0 })}>
           <option value={0}>Free</option>
           <option value={140}>{currency === 'EUR' ? '€140' : money(140 * eurToUsdRate * fxRate)}</option>
         </select>
