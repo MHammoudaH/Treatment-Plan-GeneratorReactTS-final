@@ -30,6 +30,12 @@ export function usdOnly(usd: number): PriceValue {
   return { usd, eur: null, aud: null, gbp: null };
 }
 
+/** Existing USD base price plus the clinic's separately published EUR price.
+ *  AUD/GBP still convert from USD at the live rate; FX behaviour is unchanged. */
+export function usdAndEur(usd: number, eur: number): PriceValue {
+  return { usd, eur, aud: null, gbp: null };
+}
+
 /** A EUR-only price, USD/AUD/GBP left unconfigured (`null`). Used by the Bariatric /
  *  Plastic-Aesthetic catalog below, whose source price list is EUR. */
 export function eurOnly(eur: number): PriceValue {
@@ -67,6 +73,8 @@ export interface CrownCatalogItem {
   id: string;
   name: string;
   displayName?: string;
+  /** Informational EUR display text for catalog prices published as a range (e.g. €120–150+). */
+  priceNote?: string;
   price: PriceValue;
 }
 
@@ -166,24 +174,27 @@ export interface PricingCatalog {
 
 export const PRICING: PricingCatalog = {
   crowns: [
-    { id: 'emax-crown', name: 'E-Max Crown', price: usdOnly(165) },
-    { id: 'ivoclar-zirconia', name: 'Zirconium · Ivoclar (Swiss)', price: usdOnly(120) },
-    { id: 'katana-zirconia', name: 'Zirconium · Katana (Japan)', price: usdOnly(150) },
-    { id: 'monolithic', name: 'Zirconium Crown · Monolithic zirconia', price: usdOnly(170) },
-    { id: 'porcelain-crown', name: 'Porcelain Crown', price: usdOnly(120) },
-    { id: 'straumann-zirconia', name: 'Straumann Crown', displayName: 'Straumann Crown', price: usdOnly(175) },
+    { id: 'ivoclar-zirconia', name: 'Zirconium · Ivoclar (Swiss)', price: usdAndEur(100, 120), priceNote: '€120–150+' },
+    { id: 'emax', name: 'E-Max Crown', price: usdAndEur(150, 165) },
+    { id: 'katana-zirconia', name: 'Zirconium · Katana (Japan)', price: eurOnly(150) },
+    { id: 'monolithic', name: 'Zirconium Crown · Monolithic zirconia', price: usdAndEur(170, 170) },
+    { id: 'multilayer', name: 'Zirconium Crowns Multilayer', price: usdOnly(170) },
+    { id: 'porcelain-crown', name: 'Porcelain Crown', price: eurOnly(120) },
+    { id: 'straumann-zirconia', name: 'Straumann Crown', displayName: 'Straumann Crown', price: usdAndEur(170, 175) },
   ],
   veneers: [
-    { id: 'veneers', name: 'E-Max Veneer', price: usdOnly(165) },
+    { id: 'veneers', name: 'E-Max Veneer', price: usdAndEur(150, 165) },
   ],
   implants: [
-    { id: 'venus', name: 'Turkish Implants Venus', displayName: 'Venus · Turkey', origin: 'Turkish', price: usdOnly(200) },
-    { id: 'medigma', name: 'German Implants Medigma', displayName: 'Medigma · Germany', origin: 'German', price: usdOnly(250) },
-    { id: 'bego', name: 'German Implants Bego', displayName: 'BEGO · Germany', origin: 'German', price: usdOnly(350) },
-    { id: 'iml-swiss', name: 'IML · Swiss', displayName: 'IML', origin: 'Swiss', price: usdOnly(350) },
-    { id: 'neodent', name: 'Neodent by Straumann', origin: 'Swiss', price: usdOnly(400) },
-    { id: 'medentika', name: 'Medentika by Straumann', displayName: 'Medentika by Straumann', origin: 'Swiss', price: usdOnly(450) },
-    { id: 'straumann', name: 'Swiss Implants Straumann', displayName: 'Straumann · Swiss', origin: 'Swiss', price: usdOnly(650) },
+    { id: 'venus', name: 'Turkish Implants Venus', displayName: 'Venus · Turkey', origin: 'Turkish', price: usdAndEur(225, 200) },
+    { id: 'medigma', name: 'German Implants Medigma', displayName: 'Medigma · Germany', origin: 'German', price: usdAndEur(300, 250) },
+    { id: 'bego', name: 'German Implants Bego', displayName: 'BEGO · Germany', origin: 'German', price: usdAndEur(370, 350) },
+    { id: 'iml-swiss', name: 'IML · Swiss', displayName: 'IML', origin: 'Swiss', price: eurOnly(350) },
+    { id: 'neodent', name: 'Neodent by Straumann', origin: 'Swiss', price: usdAndEur(500, 400) },
+    { id: 'medentika', name: 'Medentika by Straumann', displayName: 'Medentika by Straumann', origin: 'Swiss', price: usdAndEur(650, 450) },
+    { id: 'straumann', name: 'Swiss Implants Straumann', displayName: 'Straumann · Swiss', origin: 'Swiss', price: usdAndEur(600, 650) },
+    { id: 'zygomatic-straumann', name: 'Zygomatic Implant · Straumann', displayName: 'Zygomatic Straumann Implant', origin: 'Swiss', price: eurOnly(2900) },
+    { id: 'zygomatic-nobel-biocare', name: 'Zygomatic Implant · Nobel Biocare', displayName: 'Zygomatic Nobel Biocare', origin: 'Other', price: eurOnly(3000) },
     // Retained legacy brands not present in the current PDF. Their prices are not revised here.
     { id: 'hiossen', name: 'American Implants Hiossen', displayName: 'Hiossen', origin: 'American', price: usdOnly(500) },
     { id: 'zimmer', name: 'American Implants Zimmer', displayName: 'Zimmer', origin: 'American', price: usdOnly(650) },
@@ -194,18 +205,18 @@ export const PRICING: PricingCatalog = {
     { id: 'straumann-blx', name: 'Swiss Implants Straumann BLX', displayName: 'Straumann BLX', origin: 'Swiss', price: usdOnly(750) },
   ],
   procedures: [
-    { id: 'bone-graft', name: 'Bone Grafting', price: noPrice(), unit: '1 cc', category: 'Dental' },
-    { id: 'sinus-1', name: 'Simple Sinus Lifting', price: usdOnly(300), category: 'Dental' },
-    { id: 'sinus-2', name: 'Complicated Sinus Lifting + Bone Graft', price: usdOnly(450), category: 'Dental' },
-    { id: 'surgical-extraction', name: 'Surgical Extraction', price: usdOnly(125), category: 'Dental' },
-    { id: 'normal-extraction', name: 'Normal Extraction', price: usdOnly(60), category: 'Dental' },
-    { id: 'implant-removal', name: 'Implants Removal', price: noPrice(), category: 'Dental' },
-    { id: 'root-canal', name: 'Root Canal', price: usdOnly(60), category: 'Dental' },
-    { id: 're-treatment', name: 'Root Canal Re-treatment', price: usdOnly(125), category: 'Dental' },
-    { id: 'teeth-cleaning', name: 'Teeth Cleaning', price: usdOnly(60), category: 'Dental' },
-    { id: 'zoom-whitening', name: 'Zoom Whitening', price: usdOnly(300), category: 'Dental' },
-    { id: 'temporary-denture', name: 'Temporary Denture', price: usdOnly(125), unit: 'per jaw', quantityChoices: [1, 2], category: 'Dental' },
-    { id: 'gingivectomy', name: 'Gingivectomy', price: usdOnly(350), category: 'Dental' },
+    { id: 'bone-graft', name: 'Bone Grafting', price: usdOnly(400), unit: '1 cc', category: 'Dental' },
+    { id: 'sinus-1', name: 'Sinus Lifting · Simple', price: usdAndEur(740, 300), category: 'Dental' },
+    { id: 'sinus-2', name: 'Sinus Lifting + Bone Graft · Complicated', price: usdAndEur(1400, 450), category: 'Dental' },
+    { id: 'surgical-extraction', name: 'Surgical Extraction', price: usdAndEur(150, 125), category: 'Dental' },
+    { id: 'normal-extraction', name: 'Normal Extraction', price: eurOnly(60), category: 'Dental' },
+    { id: 'implant-removal', name: 'Implants Removal', price: usdOnly(100), category: 'Dental' },
+    { id: 'root-canal', name: 'Root Canal', price: usdAndEur(50, 60), category: 'Dental' },
+    { id: 're-treatment', name: 'Root Canal Re-treatment', price: eurOnly(125), category: 'Dental' },
+    { id: 'teeth-cleaning', name: 'Teeth Cleaning', price: eurOnly(60), category: 'Dental' },
+    { id: 'zoom-whitening', name: 'Zoom Whitening', price: eurOnly(300), category: 'Dental' },
+    { id: 'temporary-denture', name: 'Temporary Denture', price: eurOnly(125), unit: 'per jaw', quantityChoices: [1, 2], category: 'Dental' },
+    { id: 'gingivectomy', name: 'Gingivectomy', price: usdAndEur(300, 350), category: 'Dental' },
     {
       id: 'titanium-bar',
       name: 'Titanium Bar (Not a Bridge) — Full Arch',
