@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import {
   PRICING,
   markupPresetsForPrice,
-  priceFor,
+  dentalPriceFor,
   type CrownCatalogItem,
   type Currency,
   type PriceValue,
@@ -89,7 +89,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
 
   const money = (value: number) => formatMoney(value, display);
   const priceLabel = (price: PriceValue) => {
-    const v = priceFor(price, display.currency, fxRate, eurToUsdRate);
+    const v = dentalPriceFor(price, display.currency, fxRate, eurToUsdRate);
     return v === null ? `${display.currency} price not configured` : money(v);
   };
   /** Reference/status text shown next to a procedure that has no price configured for the
@@ -136,7 +136,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
               </option>
             ))}
           </select>
-          {implantCatalog && priceFor(implantCatalog.price, display.currency, fxRate, eurToUsdRate) === null && option.implant.finalUnitPriceOverride === null && (
+          {implantCatalog && dentalPriceFor(implantCatalog.price, display.currency, fxRate, eurToUsdRate) === null && option.implant.finalUnitPriceOverride === null && (
             <p className="config-warning">
               {display.currency} price not configured for {implantCatalog.displayName ?? implantCatalog.name}. Enter a final unit
               price override below, or configure the {display.currency} price in the pricing catalog.
@@ -425,7 +425,7 @@ function ProductFields({
           </option>
         ))}
       </select>
-      {item && priceFor(item.price, display.currency, display.currency === 'USD' ? 1 : display.fxRate, eurToUsdRate) === null && selection.finalUnitPriceOverride === null && (
+      {item && dentalPriceFor(item.price, display.currency, display.currency === 'USD' ? 1 : display.fxRate, eurToUsdRate) === null && selection.finalUnitPriceOverride === null && (
         <p className="config-warning">
           {display.currency} price not configured for {item.displayName ?? item.name}. Enter a final unit price override below,
           or configure the {display.currency} price in the pricing catalog.
