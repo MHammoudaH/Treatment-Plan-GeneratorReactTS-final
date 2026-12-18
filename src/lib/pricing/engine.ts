@@ -429,9 +429,12 @@ function calculateHotel(selection: HotelSelection, fxRate: number): QuotationHot
 
 function calculateService(name: string, selection: ServiceSelection, fxRate: number, eurToUsdRate: number, useEurSelection = false): QuotationServiceItem {
   if (useEurSelection && selection.selectedEur !== undefined) {
-    const eur = hasOverride(selection.finalPriceOverride) ? selection.finalPriceOverride / eurToUsdRate : selection.selectedEur;
-    const total = round2(eur * eurToUsdRate * fxRate);
-    return { name, total, included: eur === 0 };
+    // The override field is entered in the currently selected quotation currency.
+    if (hasOverride(selection.finalPriceOverride)) {
+      return { name, total: round2(selection.finalPriceOverride), included: selection.finalPriceOverride === 0 };
+    }
+    const total = round2(selection.selectedEur * eurToUsdRate * fxRate);
+    return { name, total, included: selection.selectedEur === 0 };
   }
   const usd = hasOverride(selection.finalPriceOverride) ? selection.finalPriceOverride : selection.selectedUsd;
   const total = round2(usd * fxRate);
