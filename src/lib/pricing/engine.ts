@@ -406,10 +406,7 @@ function calculateProcedureLine(selection: ProcedureSelection, currency: Currenc
   };
 }
 
-/** Hotel/transfer/prosthesis have no independent multi-currency price list, so — unlike
- *  the dental lines above — they are priced in USD and converted with `fxRate` (1 for USD),
- *  the same reference rate used for the optional "≈ $X USD" display line. This is the one
- *  place `fxRate` feeds into a calculated total, and it is logistics, not a clinical price. */
+/** Hotel and prosthesis retain their existing USD-based catalog and conversion behaviour. */
 function calculateHotel(selection: HotelSelection, fxRate: number): QuotationHotelDetails | null {
   const catalog = findHotel(selection.hotelId);
   if (!catalog || selection.nights <= 0) return null;
@@ -427,7 +424,7 @@ function calculateHotel(selection: HotelSelection, fxRate: number): QuotationHot
   };
 }
 
-function calculateService(name: string, selection: ServiceSelection, fxRate: number, eurToUsdRate: number, useEurSelection = false): QuotationServiceItem {
+function calculateService(name: string, selection: ServiceSelection, fxRate: number, eurToUsdRate = 1.09, useEurSelection = false): QuotationServiceItem {
   if (useEurSelection && selection.selectedEur !== undefined) {
     // The override field is entered in the currently selected quotation currency.
     if (hasOverride(selection.finalPriceOverride)) {
@@ -449,10 +446,8 @@ function calculateService(name: string, selection: ServiceSelection, fxRate: num
  * @param currency The quotation's selected currency. Implant/crown/procedure/bridge prices
  *   come directly from the catalog's value for this currency (or a manual override typed in
  *   this currency) — never computed from another currency.
- * @param fxRate Reference "1 USD = X `currency`" rate (pass 1 for USD). Used ONLY to convert
- *   the USD-only hotel/transfer/prosthesis logistics prices, and made available on the
- *   result for an optional USD-equivalent display line — never to price implants/crowns/
- *   procedures/bridges.
+ * @param fxRate Reference "1 USD = X `currency`" rate (pass 1 for USD), retained for hotel and
+ *   prosthesis. EUR dental prices use the additional EUR/USD cross-rate.
  */
 export function calculateOption(input: OptionInput, currency: Currency, fxRate: number, eurToUsdRate = 1.09): QuotationOption {
   const effectiveFxRate = currency === 'USD' ? 1 : fxRate;
