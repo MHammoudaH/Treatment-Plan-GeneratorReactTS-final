@@ -227,7 +227,7 @@ export function createOptionInput(id: string, name: string): OptionInput {
 export function cloneOptionForNewOption(source: OptionInput, id: string, name: string): OptionInput {
   const cloneProduct = (p: ProductSelection): ProductSelection => ({ itemId: null, count: p.count, markupPercent: p.markupPercent, finalUnitPriceOverride: null });
   const cloneHotel = (h: HotelSelection): HotelSelection => ({ hotelId: h.hotelId, roomType: h.roomType, nights: h.nights, nightlyPriceOverride: null });
-  const cloneService = (s: ServiceSelection): ServiceSelection => ({ selectedUsd: s.selectedUsd, finalPriceOverride: null });
+  const cloneService = (s: ServiceSelection): ServiceSelection => ({ selectedUsd: s.selectedUsd, selectedEur: s.selectedEur, finalPriceOverride: null });
   const cloneVisit = (v: VisitInput): VisitInput => ({
     hotel: cloneHotel(v.hotel),
     transfer: cloneService(v.transfer),
