@@ -56,12 +56,7 @@ export function convertFromUsd(usd: number, usdToCurrencyRate: number): number {
   return Math.round(usd * usdToCurrencyRate);
 }
 
-/**
- * Resolve every catalog price from its canonical EUR value. Non-EUR display currencies
- * are converted at the live "1 EUR = X currency" rate. Legacy USD-only values are not
- * silently used as a fallback for official dental prices.
- */
-/** Legacy multi-currency resolver retained for the Plastic/Bariatric catalogs. */
+/** Legacy multi-currency resolver retained for the existing Plastic/Bariatric catalogs. */
 export function priceFor(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): number | null {
   const explicit = currency === 'USD' ? value.usd : currency === 'EUR' ? value.eur : currency === 'AUD' ? value.aud : value.gbp;
   if (explicit !== null) return explicit;
