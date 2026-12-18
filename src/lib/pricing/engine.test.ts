@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRICING, priceFor } from '../../data/pricing';
+import { PRICING, dentalPriceFor, priceFor } from '../../data/pricing';
 import {
   calculateFinancing,
   calculateOption,
@@ -174,11 +174,11 @@ describe('multi-currency independence (§10-11)', () => {
   });
 
   it('all display currencies convert from EUR; legacy USD fields cannot override the master list', () => {
-    expect(priceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'EUR', 0.9, 0.91)).toBe(250);
-    expect(priceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'AUD', 1.5, 0.91)).toBe(341);
-    expect(priceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'USD', 1, 1.09)).toBe(2943);
-    expect(priceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'GBP', 0.8, 1.09)).toBe(2354);
-    expect(priceFor({ usd: 300, eur: null, aud: null, gbp: null }, 'USD', 1)).toBeNull();
+    expect(dentalPriceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'EUR', 0.9, 0.91)).toBe(250);
+    expect(dentalPriceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'AUD', 1.5, 0.91)).toBe(341);
+    expect(dentalPriceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'USD', 1, 1.09)).toBe(2943);
+    expect(dentalPriceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'GBP', 0.8, 1.09)).toBe(2354);
+    expect(dentalPriceFor({ usd: 300, eur: null, aud: null, gbp: null }, 'USD', 1)).toBeNull();
   });
 
   it('a manual override belongs to the selected currency and is never converted', () => {
