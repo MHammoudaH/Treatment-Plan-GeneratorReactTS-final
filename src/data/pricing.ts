@@ -63,9 +63,10 @@ export function convertFromUsd(usd: number, usdToCurrencyRate: number): number {
  * are converted at the live "1 EUR = X currency" rate. Legacy USD-only values are not
  * silently used as a fallback for official dental prices.
  */
-export function priceFor(value: PriceValue, currency: Currency, eurToCurrencyRate = 1): number | null {
+export function priceFor(value: PriceValue, currency: Currency, usdToCurrencyRate = 1, eurToUsdRate = 1.09): number | null {
   if (value.eur === null) return null;
-  return currency === 'EUR' ? value.eur : convertFromEur(value.eur, eurToCurrencyRate);
+  if (currency === 'EUR') return value.eur;
+  return convertFromEur(value.eur, eurToUsdRate * usdToCurrencyRate);
 }
 
 export function hasPrice(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): boolean {
