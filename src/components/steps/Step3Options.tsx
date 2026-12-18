@@ -146,7 +146,7 @@ export function Step3Options() {
           <div className="financing-summary">
             {state.options.map((input) => {
               const fxRate = display.currency === 'USD' ? 1 : display.fxRate;
-              const result = calculateOption(input, display.currency, fxRate);
+              const result = calculateOption(input, display.currency, fxRate, state.liveRates?.rates.USD ?? 1.09);
               const financing = calculateFinancing(result, state.patient.country, state.paymentMethod, state.installmentAmount);
               if (!financing.eligible) return null;
               return (
