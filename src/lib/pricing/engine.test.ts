@@ -131,38 +131,54 @@ describe('implant/crown/bridge quantities are independent (§1-4, §23 #1-6)', (
 // §10-11, §23 #10 — multi-currency independence
 // ===========================================================================
 
+
+
+describe('EUR transfer pricing', () => {
+  it('keeps the standard transfer at €140 and converts it to other display currencies', () => {
+    const option = baseOption({
+      visits: 1,
+      visit1: { ...emptyVisitInput(), transfer: { selectedUsd: 0, selectedEur: 140, finalPriceOverride: null } },
+      visit2: null,
+    });
+    expect(calculateOption(option, 'EUR', 1 / 1.1, 1.1).visits.visit1.services.transfer.total).toBe(140);
+    expect(calculateOption(option, 'USD', 1, 1.1).visits.visit1.services.transfer.total).toBe(154);
+  });
+});
+
 describe('multi-currency independence (§10-11)', () => {
-  it('10: EUR/AUD/GBP convert from the USD list at the live rate, rounded to whole units', () => {
+  it('10: every dental currency derives from the EUR master price', () => {
     const medigma = PRICING.implants.find((i) => i.id === 'medigma')!;
-    expect(medigma.price.usd).toBe(300);
+    expect(medigma.price.eur).toBe(250);
+    expect(medigma.price.usd).toBeNull();
 
     const option = treatmentOption({ implants: 2, crowns: 0 });
     option.implant.itemId = 'medigma';
     option.implant.finalUnitPriceOverride = null;
 
-    const eur = calculateOption(option, 'EUR', 0.8991); // $300 → €269.73 → €270
+    const eur = calculateOption(option, 'EUR', 0.8991, 0.8991);
     expect(eur.treatment.implants.priceConfigured).toBe(true);
-    expect(eur.treatment.implants.finalUnitPrice).toBe(270);
-    expect(eur.treatment.implants.total).toBe(540);
+    expect(eur.treatment.implants.finalUnitPrice).toBe(250);
+    expect(eur.treatment.implants.total).toBe(500);
 
-    const gbp = calculateOption(option, 'GBP', 0.8368); // $300 → £251.04 → £251
-    expect(gbp.treatment.implants.finalUnitPrice).toBe(251);
+    const gbp = calculateOption(option, 'GBP', 0.8368, 0.8991); // €250 × EUR/USD × USD/GBP
+    expect(gbp.treatment.implants.finalUnitPrice).toBe(188);
 
-    const aud = calculateOption(option, 'AUD', 1.4226); // $300 → A$426.78 → A$427
-    expect(aud.treatment.implants.finalUnitPrice).toBe(427);
+    const aud = calculateOption(option, 'AUD', 1.4226, 0.8991);
+    expect(aud.treatment.implants.finalUnitPrice).toBe(320);
   });
 
-  it('markup applies to the converted (rounded) price', () => {
+  it('markup applies to the EUR master price after currency conversion', () => {
     const option = treatmentOption({ implants: 1, crowns: 0 });
     option.implant = { itemId: 'medigma', count: 1, markupPercent: 25, finalUnitPriceOverride: null };
-    expect(calculateOption(option, 'EUR', 0.8991).treatment.implants.finalUnitPrice).toBe(337.5); // €270 × 1.25
+    expect(calculateOption(option, 'EUR', 0.8991, 0.8991).treatment.implants.finalUnitPrice).toBe(312.5);
   });
 
-  it('an explicit per-currency price wins over conversion; EUR-only items never convert back to USD', () => {
-    expect(priceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'EUR', 0.9)).toBe(250);
-    expect(priceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'AUD', 1.5)).toBe(450);
-    expect(priceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'USD', 1)).toBeNull();
-    expect(priceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'GBP', 0.8)).toBeNull();
+  it('all display currencies convert from EUR; legacy USD fields cannot override the master list', () => {
+    expect(priceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'EUR', 0.9, 0.91)).toBe(250);
+    expect(priceFor({ usd: 300, eur: 250, aud: null, gbp: null }, 'AUD', 1.5, 0.91)).toBe(341);
+    expect(priceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'USD', 1, 1.09)).toBe(2943);
+    expect(priceFor({ usd: null, eur: 2700, aud: null, gbp: null }, 'GBP', 0.8, 1.09)).toBe(2354);
+    expect(priceFor({ usd: 300, eur: null, aud: null, gbp: null }, 'USD', 1)).toBeNull();
   });
 
   it('a manual override belongs to the selected currency and is never converted', () => {
