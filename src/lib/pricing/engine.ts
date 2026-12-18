@@ -62,6 +62,7 @@ import {
   STANDARD_PROSTHESIS_USD,
   STANDARD_TRANSFER_USD,
   priceFor,
+  dentalPriceFor,
   type BridgeCatalogItem,
   type CrownCatalogItem,
   type Currency,
@@ -363,7 +364,7 @@ function calculateProduct(
   fxRate: number,
   eurToUsdRate: number,
 ): TreatmentLineItem {
-  const nativePrice = catalog ? priceFor(catalog.price, currency, fxRate, eurToUsdRate) : null;
+  const nativePrice = catalog ? dentalPriceFor(catalog.price, currency, fxRate, eurToUsdRate) : null;
   const override = hasOverride(selection.finalUnitPriceOverride) ? selection.finalUnitPriceOverride : null;
   const priceConfigured = override !== null || nativePrice !== null;
   const baseUnitPrice = nativePrice ?? 0;
@@ -389,7 +390,9 @@ function calculateProcedureLine(selection: ProcedureSelection, currency: Currenc
   const catalog = findProcedure(selection.procedureId);
   if (!catalog) return null;
   const quantity = catalog.unit ? Math.max(0, selection.quantity || 1) : 1;
-  const nativePrice = priceFor(catalog.price, currency, fxRate, eurToUsdRate);
+  const nativePrice = catalog.category === 'Dental'
+    ? dentalPriceFor(catalog.price, currency, fxRate, eurToUsdRate)
+    : priceFor(catalog.price, currency, fxRate);
   const override = hasOverride(selection.finalUnitPriceOverride) ? selection.finalUnitPriceOverride : null;
   const priceConfigured = override !== null || nativePrice !== null;
   const unitPrice = override ?? nativePrice ?? 0;
