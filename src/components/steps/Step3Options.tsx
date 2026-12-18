@@ -52,8 +52,7 @@ export function Step3Options() {
                     : state.liveRates.source === 'fallback'
                       ? 'Live rates unavailable — using the standard fixed rate. '
                       : `Live rate (${state.liveRates.source === 'frankfurter' ? 'Frankfurter / ECB' : 'currency-api'}${state.liveRates.date ? `, ${state.liveRates.date}` : ''}). `}
-                The clinic's USD prices are converted at this rate and rounded to whole {display.currency}; hotel, transfer and
-                prosthesis use it too. Manual price overrides are typed in {display.currency} and never converted.
+                Dental prices start from the official EUR master list and are converted automatically; hotel prices retain the platform's existing USD conversion. Transfer is €140 and converted from EUR. Prosthesis retains its existing USD conversion. Manual price overrides are typed in {display.currency} and never converted.
                 {display.fxRateEdited && (
                   <>
                     {' '}
@@ -106,6 +105,7 @@ export function Step3Options() {
             key={option.id}
             option={option}
             display={display}
+            eurToUsdRate={state.liveRates?.rates.USD ?? 1.09}
             removable={state.options.length > 1}
             onChange={(next) => dispatch({ type: 'UPDATE_OPTION', id: option.id, option: next })}
             onRemove={() => dispatch({ type: 'REMOVE_OPTION', id: option.id })}
