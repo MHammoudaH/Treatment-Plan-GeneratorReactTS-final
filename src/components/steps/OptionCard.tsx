@@ -56,7 +56,7 @@ const DENTAL_PROCEDURES = PRICING.procedures.filter((p) => categoryOf(p) === 'De
 
 export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, removable }: Props) {
   const fxRate = display.currency === 'USD' ? 1 : display.fxRate;
-  const result = useMemo(() => calculateOption(option, display.currency, fxRate, eurToUsdRate), [option, display.currency, fxRate]);
+  const result = useMemo(() => calculateOption(option, display.currency, fxRate, eurToUsdRate), [option, display.currency, fxRate, eurToUsdRate]);
   const implantCatalog = PRICING.implants.find((i) => i.id === option.implant.itemId) ?? null;
 
   function patch(partial: Partial<OptionInput>) {
@@ -208,7 +208,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
         {DENTAL_PROCEDURES.map((proc) => {
           const selection = option.procedures.find((p) => p.procedureId === proc.id);
           const checked = Boolean(selection);
-          const configured = priceFor(proc.price, display.currency, fxRate) !== null;
+          const configured = priceFor(proc.price, display.currency, fxRate, eurToUsdRate) !== null;
           const unavailable = proc.available === false;
           return (
             <div className={`procedure-item${unavailable ? ' procedure-unavailable' : ''}`} key={proc.id}>
