@@ -359,8 +359,9 @@ function calculateProduct(
   catalog: { id: string; name: string; displayName?: string; origin?: string; price: PriceValue } | null,
   currency: Currency,
   fxRate: number,
+  eurToUsdRate: number,
 ): TreatmentLineItem {
-  const nativePrice = catalog ? priceFor(catalog.price, currency, fxRate) : null;
+  const nativePrice = catalog ? priceFor(catalog.price, currency, fxRate, eurToUsdRate) : null;
   const override = hasOverride(selection.finalUnitPriceOverride) ? selection.finalUnitPriceOverride : null;
   const priceConfigured = override !== null || nativePrice !== null;
   const baseUnitPrice = nativePrice ?? 0;
@@ -382,11 +383,11 @@ function calculateProduct(
   };
 }
 
-function calculateProcedureLine(selection: ProcedureSelection, currency: Currency, fxRate: number): ProcedureLineItem | null {
+function calculateProcedureLine(selection: ProcedureSelection, currency: Currency, fxRate: number, eurToUsdRate: number): ProcedureLineItem | null {
   const catalog = findProcedure(selection.procedureId);
   if (!catalog) return null;
   const quantity = catalog.unit ? Math.max(0, selection.quantity || 1) : 1;
-  const nativePrice = priceFor(catalog.price, currency, fxRate);
+  const nativePrice = priceFor(catalog.price, currency, fxRate, eurToUsdRate);
   const override = hasOverride(selection.finalUnitPriceOverride) ? selection.finalUnitPriceOverride : null;
   const priceConfigured = override !== null || nativePrice !== null;
   const unitPrice = override ?? nativePrice ?? 0;
@@ -443,7 +444,7 @@ function calculateService(name: string, selection: ServiceSelection, fxRate: num
  *   result for an optional USD-equivalent display line — never to price implants/crowns/
  *   procedures/bridges.
  */
-export function calculateOption(input: OptionInput, currency: Currency, fxRate: number): QuotationOption {
+export function calculateOption(input: OptionInput, currency: Currency, fxRate: number, eurToUsdRate = 1.09): QuotationOption {
   const effectiveFxRate = currency === 'USD' ? 1 : fxRate;
 
   const implantCatalog = findImplant(input.implant.itemId);
@@ -451,13 +452,13 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   const veneerCatalog = findVeneer(input.veneer.itemId);
   const bridgeCatalog = findBridge(input.bridge.itemId);
 
-  const implantLine = calculateProduct(input.implant, implantCatalog, currency, effectiveFxRate);
-  const crownLine = calculateProduct(input.crown, crownCatalog, currency, effectiveFxRate);
-  const veneerLine = calculateProduct(input.veneer, veneerCatalog, currency, effectiveFxRate);
-  const bridgeLine = calculateProduct(input.bridge, bridgeCatalog, currency, effectiveFxRate);
+  const implantLine = calculateProduct(input.implant, implantCatalog, currency, effectiveFxRate, eurToUsdRate);
+  const crownLine = calculateProduct(input.crown, crownCatalog, currency, effectiveFxRate, eurToUsdRate);
+  const veneerLine = calculateProduct(input.veneer, veneerCatalog, currency, effectiveFxRate, eurToUsdRate);
+  const bridgeLine = calculateProduct(input.bridge, bridgeCatalog, currency, effectiveFxRate, eurToUsdRate);
 
   const procedures = input.procedures
-    .map((p) => calculateProcedureLine(p, currency, effectiveFxRate))
+    .map((p) => calculateProcedureLine(p, currency, effectiveFxRate, eurToUsdRate))
     .filter((line): line is ProcedureLineItem => line !== null);
   const proceduresTotal = round2(procedures.reduce((sum, line) => sum + line.total, 0));
 
