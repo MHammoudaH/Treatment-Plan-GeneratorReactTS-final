@@ -428,11 +428,9 @@ export const PRICING: PricingCatalog = {
   },
 };
 
-/** Flat clinic-standard prices used by the pricing engine's defaults (legacy: hardcoded
- *  constants inside coordinator-final-pricing.js, now first-class catalog values).
- *  Hotel/transfer/prosthesis logistics pricing is USD-only by design (unchanged from the
- *  legacy app) — the multi-currency architecture below applies to the clinical treatment
- *  items (implants, crowns, procedures, bridges) named in the pricing brief. */
+/** Flat clinic-standard prices used by the pricing engine's defaults. The current standard
+ *  transfer is EUR-denominated; the USD constant remains only for reading legacy saved quotes.
+ *  Prosthesis and hotel pricing retain the existing USD-based logic. */
 export const STANDARD_TRANSFER_USD = 150; // Legacy USD logistics value; standard transfer is now EUR-priced at €140.
 export const STANDARD_TRANSFER_EUR = 140;
 export const STANDARD_PROSTHESIS_USD = 200;
