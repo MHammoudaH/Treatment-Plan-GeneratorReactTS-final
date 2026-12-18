@@ -61,6 +61,7 @@ import {
   PRICING,
   STANDARD_PROSTHESIS_USD,
   STANDARD_TRANSFER_USD,
+  STANDARD_TRANSFER_EUR,
   priceFor,
   dentalPriceFor,
   type BridgeCatalogItem,
@@ -207,7 +208,7 @@ export function createOptionInput(id: string, name: string): OptionInput {
     visits: 2,
     visit1CrownCount: 0,
     visit1VeneerCount: 0,
-    visit1: { ...emptyVisitInput(), transfer: { selectedUsd: STANDARD_TRANSFER_USD, finalPriceOverride: null } },
+    visit1: { ...emptyVisitInput(), transfer: { selectedUsd: 0, selectedEur: STANDARD_TRANSFER_EUR, finalPriceOverride: null } },
     visit2: emptyVisitInput(),
     flightTicket: emptyFlightTicket(),
     packageDiscount: emptyPackageDiscount(),
@@ -490,7 +491,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   const visit2DentalTotal = round2(visit2CrownTotal + visit2VeneerTotal);
 
   const visit1Hotel = calculateHotel(input.visit1.hotel, effectiveFxRate);
-  const visit1Transfer = calculateService('VIP transfer', input.visit1.transfer, effectiveFxRate, eurToUsdRate, true);
+  const visit1Transfer = calculateService('VIP transfer', input.visit1.transfer, currency === 'EUR' ? 1 : effectiveFxRate, eurToUsdRate, true);
   const visit1Prosthesis = calculateService('Dental prosthesis', input.visit1.prosthesis, effectiveFxRate);
   const visit1Services: QuotationVisitServices = {
     transfer: visit1Transfer,
@@ -517,7 +518,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   let visit2: QuotationVisit | null = null;
   if (input.visits === 2 && input.visit2) {
     const visit2Hotel = calculateHotel(input.visit2.hotel, effectiveFxRate);
-    const visit2Transfer = calculateService('VIP transfer', input.visit2.transfer, effectiveFxRate, eurToUsdRate, true);
+    const visit2Transfer = calculateService('VIP transfer', input.visit2.transfer, currency === 'EUR' ? 1 : effectiveFxRate, eurToUsdRate, true);
     // The prosthesis is delivered once, on Visit 1 — a second visit never carries a
     // prosthesis line at all (no charge, no row in the PDF).
     const visit2Services: QuotationVisitServices = {
