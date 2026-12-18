@@ -5,19 +5,19 @@
  * Prices are official base prices. Coordinator markup/overrides are applied
  * separately by the pricing engine (see src/lib/pricing/engine.ts).
  *
- * MULTI-CURRENCY: the clinic's dental list is in USD. Other display currencies (EUR / AUD /
- * GBP) are converted from that USD price at the live "1 USD = X" rate and rounded to whole
- * units — see `priceFor()`. A price the clinic set explicitly for a currency (a non-null
- * `eur`/`aud`/`gbp`) always wins over a conversion. The Bariatric / Plastic entries are a EUR
- * list and are never converted back into USD.
+ * MULTI-CURRENCY: EUR is the clinic's canonical price-list currency. All dental catalog
+ * prices are stored in EUR and converted automatically to USD / AUD / GBP using live
+ * "1 EUR = X" rates. Hotel prices remain in their existing USD catalog and conversion
+ * flow; transfer is a EUR-priced service. The Bariatric / Plastic modules retain their
+ * existing EUR-based catalog behaviour.
  */
 
 export type Currency = 'USD' | 'EUR' | 'AUD' | 'GBP';
 
 export const CURRENCIES: readonly Currency[] = ['USD', 'EUR', 'AUD', 'GBP'];
 
-/** Per-currency clinic prices. `null` = no explicit price for that currency (a non-USD
- *  currency then converts from `usd` — see `priceFor`). */
+/** Price record retained for compatibility. EUR is the canonical clinic price; null in
+ *  EUR means the item is not priced in the official list and requires a manual override. */
 export interface PriceValue {
   usd: number | null;
   eur: number | null;
@@ -48,21 +48,24 @@ export function noPrice(): PriceValue {
   return { usd: null, eur: null, aud: null, gbp: null };
 }
 
-/** A USD price converted at `usdToCurrencyRate`, rounded to whole units (€270, not €269.73). */
+/** A EUR master price converted at the live EUR-to-display-currency rate. */
+export function convertFromEur(eur: number, eurToCurrencyRate: number): number {
+  return Math.round(eur * eurToCurrencyRate);
+}
+
+/** Kept for legacy callers outside the canonical dental catalog. */
 export function convertFromUsd(usd: number, usdToCurrencyRate: number): number {
   return Math.round(usd * usdToCurrencyRate);
 }
 
 /**
- * The price for `currency`: the clinic's explicit price for that currency when set, otherwise
- * the USD price converted at `usdToCurrencyRate` ("1 USD = X `currency`"), rounded to whole
- * units. `null` when neither exists (e.g. a EUR-only bariatric entry viewed in USD).
+ * Resolve every catalog price from its canonical EUR value. Non-EUR display currencies
+ * are converted at the live "1 EUR = X currency" rate. Legacy USD-only values are not
+ * silently used as a fallback for official dental prices.
  */
-export function priceFor(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): number | null {
-  const explicit = currency === 'USD' ? value.usd : currency === 'EUR' ? value.eur : currency === 'AUD' ? value.aud : value.gbp;
-  if (explicit !== null) return explicit;
-  if (currency === 'USD' || value.usd === null) return null;
-  return convertFromUsd(value.usd, usdToCurrencyRate);
+export function priceFor(value: PriceValue, currency: Currency, eurToCurrencyRate = 1): number | null {
+  if (value.eur === null) return null;
+  return currency === 'EUR' ? value.eur : convertFromEur(value.eur, eurToCurrencyRate);
 }
 
 export function hasPrice(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): boolean {
@@ -174,62 +177,62 @@ export interface PricingCatalog {
 
 export const PRICING: PricingCatalog = {
   crowns: [
-    { id: 'ivoclar-zirconia', name: 'Zirconium · Ivoclar (Swiss)', price: usdAndEur(100, 120), priceNote: '€120–150+' },
-    { id: 'emax', name: 'E-Max Crown', price: usdAndEur(150, 165) },
+    { id: 'ivoclar-zirconia', name: 'Zirconium · Ivoclar (Swiss)', price: noPrice(), priceNote: '€120–150+ — coordinator confirms the final unit price' },
+    { id: 'emax', name: 'E-Max Crown', price: eurOnly(165) },
     { id: 'katana-zirconia', name: 'Zirconium · Katana (Japan)', price: eurOnly(150) },
-    { id: 'monolithic', name: 'Zirconium Crown · Monolithic zirconia', price: usdAndEur(170, 170) },
-    { id: 'multilayer', name: 'Zirconium Crowns Multilayer', price: usdOnly(170) },
+    { id: 'monolithic', name: 'Zirconium Crown · Monolithic zirconia', price: eurOnly(170) },
+    { id: 'multilayer', name: 'Zirconium Crowns Multilayer', price: noPrice() },
     { id: 'porcelain-crown', name: 'Porcelain Crown', price: eurOnly(120) },
-    { id: 'straumann-zirconia', name: 'Straumann Crown', displayName: 'Straumann Crown', price: usdAndEur(170, 175) },
+    { id: 'straumann-zirconia', name: 'Straumann Crown', displayName: 'Straumann Crown', price: eurOnly(175) },
   ],
   veneers: [
-    { id: 'veneers', name: 'E-Max Veneer', price: usdAndEur(150, 165) },
+    { id: 'veneers', name: 'E-Max Veneer', price: eurOnly(165) },
   ],
   implants: [
-    { id: 'venus', name: 'Turkish Implants Venus', displayName: 'Venus · Turkey', origin: 'Turkish', price: usdAndEur(225, 200) },
-    { id: 'medigma', name: 'German Implants Medigma', displayName: 'Medigma · Germany', origin: 'German', price: usdAndEur(300, 250) },
-    { id: 'bego', name: 'German Implants Bego', displayName: 'BEGO · Germany', origin: 'German', price: usdAndEur(370, 350) },
+    { id: 'venus', name: 'Turkish Implants Venus', displayName: 'Venus · Turkey', origin: 'Turkish', price: eurOnly(200) },
+    { id: 'medigma', name: 'German Implants Medigma', displayName: 'Medigma · Germany', origin: 'German', price: eurOnly(250) },
+    { id: 'bego', name: 'German Implants Bego', displayName: 'BEGO · Germany', origin: 'German', price: eurOnly(350) },
     { id: 'iml-swiss', name: 'IML · Swiss', displayName: 'IML', origin: 'Swiss', price: eurOnly(350) },
-    { id: 'neodent', name: 'Neodent by Straumann', origin: 'Swiss', price: usdAndEur(500, 400) },
-    { id: 'medentika', name: 'Medentika by Straumann', displayName: 'Medentika by Straumann', origin: 'Swiss', price: usdAndEur(650, 450) },
-    { id: 'straumann', name: 'Swiss Implants Straumann', displayName: 'Straumann · Swiss', origin: 'Swiss', price: usdAndEur(600, 650) },
+    { id: 'neodent', name: 'Neodent by Straumann', origin: 'Swiss', price: eurOnly(400) },
+    { id: 'medentika', name: 'Medentika by Straumann', displayName: 'Medentika by Straumann', origin: 'Swiss', price: eurOnly(450) },
+    { id: 'straumann', name: 'Swiss Implants Straumann', displayName: 'Straumann · Swiss', origin: 'Swiss', price: eurOnly(650) },
     { id: 'zygomatic-straumann', name: 'Zygomatic Implant · Straumann', displayName: 'Zygomatic Straumann Implant', origin: 'Swiss', price: eurOnly(2900) },
     { id: 'zygomatic-nobel-biocare', name: 'Zygomatic Implant · Nobel Biocare', displayName: 'Zygomatic Nobel Biocare', origin: 'Other', price: eurOnly(3000) },
-    // Retained legacy brands not present in the current PDF. Their prices are not revised here.
-    { id: 'hiossen', name: 'American Implants Hiossen', displayName: 'Hiossen', origin: 'American', price: usdOnly(500) },
-    { id: 'zimmer', name: 'American Implants Zimmer', displayName: 'Zimmer', origin: 'American', price: usdOnly(650) },
-    { id: 'nobel-biocare', name: 'Nobel Biocare', origin: 'Other', price: usdOnly(600) },
-    { id: 'megagen', name: 'Korean Implants Megagen', displayName: 'Megagen', origin: 'Korean', price: usdOnly(500) },
-    { id: 'osstem', name: 'Korean Implants Osstem', displayName: 'Osstem', origin: 'Korean', price: usdOnly(500) },
-    { id: 'straumann-blt', name: 'Swiss Implants Straumann BLT', displayName: 'Straumann BLT', origin: 'Swiss', price: usdOnly(600) },
-    { id: 'straumann-blx', name: 'Swiss Implants Straumann BLX', displayName: 'Straumann BLX', origin: 'Swiss', price: usdOnly(750) },
+    // Legacy brands absent from the confirmed list stay selectable only with a coordinator-entered price.
+    { id: 'hiossen', name: 'American Implants Hiossen', displayName: 'Hiossen', origin: 'American', price: noPrice() },
+    { id: 'zimmer', name: 'American Implants Zimmer', displayName: 'Zimmer', origin: 'American', price: noPrice() },
+    { id: 'nobel-biocare', name: 'Nobel Biocare', origin: 'Other', price: noPrice() },
+    { id: 'megagen', name: 'Korean Implants Megagen', displayName: 'Megagen', origin: 'Korean', price: noPrice() },
+    { id: 'osstem', name: 'Korean Implants Osstem', displayName: 'Osstem', origin: 'Korean', price: noPrice() },
+    { id: 'straumann-blt', name: 'Swiss Implants Straumann BLT', displayName: 'Straumann BLT', origin: 'Swiss', price: noPrice() },
+    { id: 'straumann-blx', name: 'Swiss Implants Straumann BLX', displayName: 'Straumann BLX', origin: 'Swiss', price: noPrice() },
   ],
   procedures: [
-    { id: 'bone-graft', name: 'Bone Grafting', price: usdOnly(400), unit: '1 cc', category: 'Dental' },
-    { id: 'sinus-1', name: 'Sinus Lifting · Simple', price: usdAndEur(740, 300), category: 'Dental' },
-    { id: 'sinus-2', name: 'Sinus Lifting + Bone Graft · Complicated', price: usdAndEur(1400, 450), category: 'Dental' },
-    { id: 'surgical-extraction', name: 'Surgical Extraction', price: usdAndEur(150, 125), category: 'Dental' },
+    { id: 'bone-graft', name: 'Bone Grafting', price: noPrice(), unit: '1 cc', category: 'Dental' },
+    { id: 'sinus-1', name: 'Sinus Lifting · Simple', price: eurOnly(300), category: 'Dental' },
+    { id: 'sinus-2', name: 'Sinus Lifting + Bone Graft · Complicated', price: eurOnly(450), category: 'Dental' },
+    { id: 'surgical-extraction', name: 'Surgical Extraction', price: eurOnly(125), category: 'Dental' },
     { id: 'normal-extraction', name: 'Normal Extraction', price: eurOnly(60), category: 'Dental' },
-    { id: 'implant-removal', name: 'Implants Removal', price: usdOnly(100), category: 'Dental' },
-    { id: 'root-canal', name: 'Root Canal', price: usdAndEur(50, 60), category: 'Dental' },
+    { id: 'implant-removal', name: 'Implants Removal', price: noPrice(), category: 'Dental' },
+    { id: 'root-canal', name: 'Root Canal', price: eurOnly(60), category: 'Dental' },
     { id: 're-treatment', name: 'Root Canal Re-treatment', price: eurOnly(125), category: 'Dental' },
     { id: 'teeth-cleaning', name: 'Teeth Cleaning', price: eurOnly(60), category: 'Dental' },
     { id: 'zoom-whitening', name: 'Zoom Whitening', price: eurOnly(300), category: 'Dental' },
     { id: 'temporary-denture', name: 'Temporary Denture', price: eurOnly(125), unit: 'per jaw', quantityChoices: [1, 2], category: 'Dental' },
-    { id: 'gingivectomy', name: 'Gingivectomy', price: usdAndEur(300, 350), category: 'Dental' },
+    { id: 'gingivectomy', name: 'Gingivectomy', price: eurOnly(350), category: 'Dental' },
     {
       id: 'titanium-bar',
       name: 'Titanium Bar (Not a Bridge) — Full Arch',
-      price: usdOnly(600),
+      price: noPrice(),
       unit: 'per jaw',
       quantityChoices: [1, 2],
       category: 'Dental',
     },
-    { id: 'fillings', name: 'Fillings', price: usdOnly(75), category: 'Dental' },
+    { id: 'fillings', name: 'Fillings', price: noPrice(), category: 'Dental' },
     // Added by coordinator-updates.js in production (procedureSource()) — kept here as
     // first-class catalog entries rather than a runtime patch.
-    { id: 'general-anesthesia', name: 'General Anesthesia', price: usdOnly(1500), category: 'Dental' },
-    { id: 'hiv-protocol', name: 'HIV Protocol for a patient with HIV', price: usdOnly(1500), category: 'Dental' },
+    { id: 'general-anesthesia', name: 'General Anesthesia', price: noPrice(), category: 'Dental' },
+    { id: 'hiv-protocol', name: 'HIV Protocol for a patient with HIV', price: noPrice(), category: 'Dental' },
 
     // -----------------------------------------------------------------------------------
     // BARIATRIC — source: Duty Clinic Sales Price List (Bariatric section). All prices are
@@ -422,7 +425,8 @@ export const PRICING: PricingCatalog = {
  *  Hotel/transfer/prosthesis logistics pricing is USD-only by design (unchanged from the
  *  legacy app) — the multi-currency architecture below applies to the clinical treatment
  *  items (implants, crowns, procedures, bridges) named in the pricing brief. */
-export const STANDARD_TRANSFER_USD = 150;
+export const STANDARD_TRANSFER_USD = 150; // Legacy USD logistics value; standard transfer is now EUR-priced at €140.
+export const STANDARD_TRANSFER_EUR = 140;
 export const STANDARD_PROSTHESIS_USD = 200;
 
 /** Coordinator markup-percent presets, keyed by base unit price band.
