@@ -11,7 +11,8 @@ import { calculateFinancing, calculateOption } from './engine';
 
 export function buildQuotationPdfData(state: WizardState): QuotationPdfData {
   const fxRate = state.display.currency === 'USD' ? 1 : state.display.fxRate;
-  const options = state.options.map((option) => calculateOption(option, state.display.currency, fxRate));
+  const eurToUsdRate = state.liveRates?.rates.USD ?? 1.09;
+  const options = state.options.map((option) => calculateOption(option, state.display.currency, fxRate, eurToUsdRate));
 
   const installmentEligible =
     state.paymentMethod === 'installments' && PRICING.financing.eligibleCountries.includes(state.patient.country);
