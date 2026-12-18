@@ -25,19 +25,17 @@ export interface PriceValue {
   gbp: number | null;
 }
 
-/** A USD price — the other currencies convert from it at the live rate. */
+/** Legacy USD-only price helper; not used for the authoritative dental catalog. */
 export function usdOnly(usd: number): PriceValue {
   return { usd, eur: null, aud: null, gbp: null };
 }
 
-/** Existing USD base price plus the clinic's separately published EUR price.
- *  AUD/GBP still convert from USD at the live rate; FX behaviour is unchanged. */
+/** Legacy mixed-currency helper; the dental master list uses EUR-only prices. */
 export function usdAndEur(usd: number, eur: number): PriceValue {
   return { usd, eur, aud: null, gbp: null };
 }
 
-/** A EUR-only price, USD/AUD/GBP left unconfigured (`null`). Used by the Bariatric /
- *  Plastic-Aesthetic catalog below, whose source price list is EUR. */
+/** A EUR master price; all display currencies derive from it automatically. */
 export function eurOnly(eur: number): PriceValue {
   return { usd: null, eur, aud: null, gbp: null };
 }
@@ -69,8 +67,8 @@ export function priceFor(value: PriceValue, currency: Currency, usdToCurrencyRat
   return convertFromEur(value.eur, eurToUsdRate * usdToCurrencyRate);
 }
 
-export function hasPrice(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): boolean {
-  return priceFor(value, currency, usdToCurrencyRate) !== null;
+export function hasPrice(value: PriceValue, currency: Currency, usdToCurrencyRate = 1, eurToUsdRate = 1.09): boolean {
+  return priceFor(value, currency, usdToCurrencyRate, eurToUsdRate) !== null;
 }
 
 export interface CrownCatalogItem {
