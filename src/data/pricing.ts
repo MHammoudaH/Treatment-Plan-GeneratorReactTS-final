@@ -61,14 +61,23 @@ export function convertFromUsd(usd: number, usdToCurrencyRate: number): number {
  * are converted at the live "1 EUR = X currency" rate. Legacy USD-only values are not
  * silently used as a fallback for official dental prices.
  */
-export function priceFor(value: PriceValue, currency: Currency, usdToCurrencyRate = 1, eurToUsdRate = 1.09): number | null {
+/** Legacy multi-currency resolver retained for the Plastic/Bariatric catalogs. */
+export function priceFor(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): number | null {
+  const explicit = currency === 'USD' ? value.usd : currency === 'EUR' ? value.eur : currency === 'AUD' ? value.aud : value.gbp;
+  if (explicit !== null) return explicit;
+  if (currency === 'USD' || value.usd === null) return null;
+  return convertFromUsd(value.usd, usdToCurrencyRate);
+}
+
+/** Dental resolver: every display currency derives from the official EUR master price. */
+export function dentalPriceFor(value: PriceValue, currency: Currency, usdToCurrencyRate = 1, eurToUsdRate = 1.09): number | null {
   if (value.eur === null) return null;
   if (currency === 'EUR') return value.eur;
   return convertFromEur(value.eur, eurToUsdRate * usdToCurrencyRate);
 }
 
-export function hasPrice(value: PriceValue, currency: Currency, usdToCurrencyRate = 1, eurToUsdRate = 1.09): boolean {
-  return priceFor(value, currency, usdToCurrencyRate, eurToUsdRate) !== null;
+export function hasPrice(value: PriceValue, currency: Currency, usdToCurrencyRate = 1): boolean {
+  return priceFor(value, currency, usdToCurrencyRate) !== null;
 }
 
 export interface CrownCatalogItem {
