@@ -118,9 +118,11 @@ export interface HotelSelection {
 }
 
 export interface ServiceSelection {
-  /** Selected flat price for this service in this visit, in USD (e.g. 0 or STANDARD_TRANSFER_USD). */
+  /** Legacy USD selection, retained for old saved quotations and prosthesis. */
   selectedUsd: number;
-  /** Direct final price override in USD, taking precedence over `selectedUsd`. */
+  /** New standard transfer selection, denominated in EUR. Undefined on legacy saved selections. */
+  selectedEur?: number;
+  /** Direct final price override in USD, retained for compatibility with existing quotes. */
   finalPriceOverride: number | null;
 }
 
@@ -177,7 +179,7 @@ export interface OptionInput {
 }
 
 export function emptyServiceSelection(): ServiceSelection {
-  return { selectedUsd: 0, finalPriceOverride: null };
+  return { selectedUsd: 0, selectedEur: 0, finalPriceOverride: null };
 }
 
 export function emptyHotelSelection(): HotelSelection {
@@ -425,7 +427,12 @@ function calculateHotel(selection: HotelSelection, fxRate: number): QuotationHot
   };
 }
 
-function calculateService(name: string, selection: ServiceSelection, fxRate: number): QuotationServiceItem {
+function calculateService(name: string, selection: ServiceSelection, fxRate: number, eurToUsdRate: number, useEurSelection = false): QuotationServiceItem {
+  if (useEurSelection && selection.selectedEur !== undefined) {
+    const eur = hasOverride(selection.finalPriceOverride) ? selection.finalPriceOverride / eurToUsdRate : selection.selectedEur;
+    const total = round2(eur * eurToUsdRate * fxRate);
+    return { name, total, included: eur === 0 };
+  }
   const usd = hasOverride(selection.finalPriceOverride) ? selection.finalPriceOverride : selection.selectedUsd;
   const total = round2(usd * fxRate);
   return { name, total, included: usd === 0 };
@@ -482,7 +489,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   const visit2DentalTotal = round2(visit2CrownTotal + visit2VeneerTotal);
 
   const visit1Hotel = calculateHotel(input.visit1.hotel, effectiveFxRate);
-  const visit1Transfer = calculateService('VIP transfer', input.visit1.transfer, effectiveFxRate);
+  const visit1Transfer = calculateService('VIP transfer', input.visit1.transfer, effectiveFxRate, eurToUsdRate, true);
   const visit1Prosthesis = calculateService('Dental prosthesis', input.visit1.prosthesis, effectiveFxRate);
   const visit1Services: QuotationVisitServices = {
     transfer: visit1Transfer,
@@ -509,7 +516,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   let visit2: QuotationVisit | null = null;
   if (input.visits === 2 && input.visit2) {
     const visit2Hotel = calculateHotel(input.visit2.hotel, effectiveFxRate);
-    const visit2Transfer = calculateService('VIP transfer', input.visit2.transfer, effectiveFxRate);
+    const visit2Transfer = calculateService('VIP transfer', input.visit2.transfer, effectiveFxRate, eurToUsdRate, true);
     // The prosthesis is delivered once, on Visit 1 — a second visit never carries a
     // prosthesis line at all (no charge, no row in the PDF).
     const visit2Services: QuotationVisitServices = {
