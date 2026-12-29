@@ -166,10 +166,11 @@ export interface OptionInput {
    *  coordinator adds/removes it manually; it is never inferred from implants being present. */
   bridge: ProductSelection;
   procedures: ProcedureSelection[];
+  /** Legacy persisted field. Actual visit count is derived from implant quantity in `calculateOption`. */
   visits: 1 | 2;
-  /** Crowns completed during visit 1 when `visits === 2`. Remaining crowns are assigned to visit 2. */
+  /** Legacy persisted field; restorative crowns are automatically assigned to Visit 2 in implant cases. */
   visit1CrownCount: number;
-  /** Veneers completed during visit 1 when `visits === 2`. Remaining veneers are assigned to visit 2. */
+  /** Legacy persisted field; restorative veneers are automatically assigned to Visit 2 in implant cases. */
   visit1VeneerCount: number;
   visit1: VisitInput;
   /** Required when `visits === 2`; ignored (treated as absent) when `visits === 1`. */
@@ -475,14 +476,13 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     .filter((line): line is ProcedureLineItem => line !== null);
   const proceduresTotal = round2(procedures.reduce((sum, line) => sum + line.total, 0));
 
-  // Crowns split across visits (legacy: visit1-crown-count input, remainder to visit2).
+  // In implant cases, all crowns are completed and billed in Visit 2; otherwise all are in Visit 1.
   const visit1CrownCount = visitCount === 2 ? 0 : input.crown.count;
   const visit2CrownCount = visitCount === 2 ? input.crown.count : 0;
   const visit1CrownTotal = round2(visit1CrownCount * crownLine.finalUnitPrice);
   const visit2CrownTotal = round2(visit2CrownCount * crownLine.finalUnitPrice);
 
-  // Veneers follow the same rule as crowns: the coordinator sets how many are finished in
-  // visit 1, the remainder goes to visit 2.
+  // Veneers follow the same restorative-stage rule as crowns.
   const visit1VeneerCount = visitCount === 2 ? 0 : input.veneer.count;
   const visit2VeneerCount = visitCount === 2 ? input.veneer.count : 0;
   const visit1VeneerTotal = round2(visit1VeneerCount * veneerLine.finalUnitPrice);
