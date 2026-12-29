@@ -166,13 +166,14 @@ export interface OptionInput {
    *  coordinator adds/removes it manually; it is never inferred from implants being present. */
   bridge: ProductSelection;
   procedures: ProcedureSelection[];
+  /** Legacy persisted field. Actual visit count is derived from implant quantity in `calculateOption`. */
   visits: 1 | 2;
-  /** Crowns completed during visit 1 when `visits === 2`. Remaining crowns are assigned to visit 2. */
+  /** Legacy persisted field; restorative crowns are automatically assigned to Visit 2 in implant cases. */
   visit1CrownCount: number;
-  /** Veneers completed during visit 1 when `visits === 2`. Remaining veneers are assigned to visit 2. */
+  /** Legacy persisted field; restorative veneers are automatically assigned to Visit 2 in implant cases. */
   visit1VeneerCount: number;
   visit1: VisitInput;
-  /** Required when `visits === 2`; ignored (treated as absent) when `visits === 1`. */
+  /** Visit 2 logistics and override settings; created automatically for implant cases when absent. */
   visit2: VisitInput | null;
   /** Optional plan-level flight-ticket cost — see `FlightTicketInput`. */
   flightTicket: FlightTicketInput;
@@ -205,7 +206,7 @@ export function createOptionInput(id: string, name: string): OptionInput {
     veneer: { itemId: null, count: 0, markupPercent: 25, finalUnitPriceOverride: null },
     bridge: emptyProductSelection(),
     procedures: [],
-    visits: 2,
+    visits: 1,
     visit1CrownCount: 0,
     visit1VeneerCount: 0,
     visit1: { ...emptyVisitInput(), transfer: { selectedUsd: 0, selectedEur: STANDARD_TRANSFER_EUR, finalPriceOverride: null } },
@@ -454,6 +455,10 @@ function calculateService(name: string, selection: ServiceSelection, fxRate: num
  *   prosthesis. EUR dental prices use the additional EUR/USD cross-rate.
  */
 export function calculateOption(input: OptionInput, currency: Currency, fxRate: number, eurToUsdRate = 1.09): QuotationOption {
+  // Clinic workflow: implant cases require two visits; every non-implant case is one visit.
+  // Surgical/preparatory procedures are billed in Visit 1; restorative work is billed in Visit 2.
+  const visitCount: 1 | 2 = input.implant.count > 0 ? 2 : 1;
+  const visit2Input = input.visit2 ?? emptyVisitInput();
   const effectiveFxRate = currency === 'USD' ? 1 : fxRate;
 
   const implantCatalog = findImplant(input.implant.itemId);
@@ -471,24 +476,22 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     .filter((line): line is ProcedureLineItem => line !== null);
   const proceduresTotal = round2(procedures.reduce((sum, line) => sum + line.total, 0));
 
-  // Crowns split across visits (legacy: visit1-crown-count input, remainder to visit2).
-  const visit1CrownCount = input.visits === 2 ? Math.min(Math.max(0, input.visit1CrownCount), input.crown.count) : input.crown.count;
-  const visit2CrownCount = input.visits === 2 ? input.crown.count - visit1CrownCount : 0;
+  // In implant cases, all crowns are completed and billed in Visit 2; otherwise all are in Visit 1.
+  const visit1CrownCount = visitCount === 2 ? 0 : input.crown.count;
+  const visit2CrownCount = visitCount === 2 ? input.crown.count : 0;
   const visit1CrownTotal = round2(visit1CrownCount * crownLine.finalUnitPrice);
   const visit2CrownTotal = round2(visit2CrownCount * crownLine.finalUnitPrice);
 
-  // Veneers follow the same rule as crowns: the coordinator sets how many are finished in
-  // visit 1, the remainder goes to visit 2.
-  const visit1VeneerCount = input.visits === 2 ? Math.min(Math.max(0, input.visit1VeneerCount), input.veneer.count) : input.veneer.count;
-  const visit2VeneerCount = input.visits === 2 ? input.veneer.count - visit1VeneerCount : 0;
+  // Veneers follow the same restorative-stage rule as crowns.
+  const visit1VeneerCount = visitCount === 2 ? 0 : input.veneer.count;
+  const visit2VeneerCount = visitCount === 2 ? input.veneer.count : 0;
   const visit1VeneerTotal = round2(visit1VeneerCount * veneerLine.finalUnitPrice);
   const visit2VeneerTotal = round2(visit2VeneerCount * veneerLine.finalUnitPrice);
 
-  // All implants, the bridge and additional procedures are billed on visit 1 (legacy
-  // behaviour, preserved: these have no per-visit split in the source data model — a
-  // bridge is a discrete per-arch unit, not something to fraction across visits).
-  const visit1DentalTotal = round2(implantLine.total + bridgeLine.total + visit1CrownTotal + visit1VeneerTotal + proceduresTotal);
-  const visit2DentalTotal = round2(visit2CrownTotal + visit2VeneerTotal);
+  // Implants and preparatory procedures are billed in Visit 1. Restorative work — crowns,
+  // veneers and bridges — is billed in Visit 2 whenever an implant case has two visits.
+  const visit1DentalTotal = round2(implantLine.total + (visitCount === 1 ? bridgeLine.total : 0) + visit1CrownTotal + visit1VeneerTotal + proceduresTotal);
+  const visit2DentalTotal = round2(visit2CrownTotal + visit2VeneerTotal + (visitCount === 2 ? bridgeLine.total : 0));
 
   const visit1Hotel = calculateHotel(input.visit1.hotel, effectiveFxRate);
   const visit1Transfer = calculateService('VIP transfer', input.visit1.transfer, currency === 'EUR' ? 1 : effectiveFxRate, eurToUsdRate, true);
@@ -516,9 +519,9 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
   };
 
   let visit2: QuotationVisit | null = null;
-  if (input.visits === 2 && input.visit2) {
-    const visit2Hotel = calculateHotel(input.visit2.hotel, effectiveFxRate);
-    const visit2Transfer = calculateService('VIP transfer', input.visit2.transfer, currency === 'EUR' ? 1 : effectiveFxRate, eurToUsdRate, true);
+  if (visitCount === 2) {
+    const visit2Hotel = calculateHotel(visit2Input.hotel, effectiveFxRate);
+    const visit2Transfer = calculateService('VIP transfer', visit2Input.transfer, currency === 'EUR' ? 1 : effectiveFxRate, eurToUsdRate, true);
     // The prosthesis is delivered once, on Visit 1 — a second visit never carries a
     // prosthesis line at all (no charge, no row in the PDF).
     const visit2Services: QuotationVisitServices = {
@@ -527,7 +530,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     };
     const visit2ServicesTotal = round2((visit2Hotel?.total ?? 0) + visit2Transfer.total);
     const visit2CalculatedTotal = round2(visit2DentalTotal + visit2ServicesTotal);
-    const visit2OverrideTotal = hasOverride(input.visit2.overrideTotal) ? input.visit2.overrideTotal : null;
+    const visit2OverrideTotal = hasOverride(visit2Input.overrideTotal) ? visit2Input.overrideTotal : null;
     const visit2PreDiscount = visit2OverrideTotal ?? visit2CalculatedTotal;
     visit2 = {
       crowns: visit2CrownCount,
@@ -554,7 +557,7 @@ export function calculateOption(input: OptionInput, currency: Currency, fxRate: 
     }
   }
 
-  const visits: QuotationVisits = { count: input.visits, visit1, visit2 };
+  const visits: QuotationVisits = { count: visitCount, visit1, visit2 };
 
   // Optional plan-level cost, entered directly in the selected currency — never calculated,
   // never converted. 0 when not entered (see FlightTicketInput / module doc).

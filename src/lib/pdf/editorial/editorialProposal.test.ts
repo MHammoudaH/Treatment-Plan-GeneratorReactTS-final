@@ -137,6 +137,46 @@ describe('editorial proposal — the clinic reference (Russian)', () => {
   });
 });
 
+describe('editorial proposal — payment by visit', () => {
+  it('prints the engine-calculated amount for each visit and tags treatment rows to the correct visit', () => {
+    const state = createInitialState();
+    const option = createOptionInput('visit-payments', 'Implant treatment');
+    option.visits = 1; // stale/manual value must not override the implant-led workflow
+    option.implant = { itemId: null, count: 2, markupPercent: 0, finalUnitPriceOverride: 500 };
+    option.crown = { itemId: null, count: 4, markupPercent: 0, finalUnitPriceOverride: 100 };
+    option.bridge = { itemId: null, count: 1, markupPercent: 0, finalUnitPriceOverride: 200 };
+    option.procedures = [
+      { procedureId: 'sinus-1', quantity: 1, finalUnitPriceOverride: 300 },
+      { procedureId: 'bone-graft', quantity: 1, finalUnitPriceOverride: 150 },
+      { procedureId: 'surgical-extraction', quantity: 1, finalUnitPriceOverride: 125 },
+    ];
+    option.visit1.transfer = { selectedUsd: 0, selectedEur: 0, finalPriceOverride: 0 };
+    option.visit2!.transfer = { selectedUsd: 0, selectedEur: 0, finalPriceOverride: 0 };
+    state.patient = { name: 'Test Patient', arabicName: '', country: 'Germany', language: 'English' };
+    state.options = [option];
+    state.display = { ...state.display, currency: 'EUR', fxRate: 1, fxRateEdited: true };
+    const proposal = editorialFromDental(buildQuotationPdfData(state), {
+      settings: DEFAULT_EDITORIAL_SETTINGS, doctor: null, caseImages: [], hotelImages: [], coordinatorName: 'Alexander',
+    });
+    const html = generateEditorialProposalHtml(proposal);
+    expect(proposal.paymentSchedule).toEqual([{ visit: 1, amount: '€1,575' }, { visit: 2, amount: '€600' }]);
+    expect(proposal.price.final).toBe('€2,175');
+    expect(proposal.lines.find((line) => line.kind === 'implants')?.visit).toBe(1);
+    expect(proposal.lines.find((line) => line.kind === 'procedure')?.visit).toBe(1);
+    expect(proposal.lines.find((line) => line.kind === 'crowns')?.visit).toBe(2);
+    expect(proposal.lines.find((line) => line.kind === 'bridge')?.visit).toBe(2);
+    expect(html).toContain('Payment by visit');
+    expect(html).toContain('€1,575');
+    expect(html).toContain('€600');
+  });
+
+  it('shows a single payment entry when there are no implants', () => {
+    const { proposal } = dentalHtml('English', DEFAULT_EDITORIAL_SETTINGS, referenceState('English'));
+    expect(proposal.paymentSchedule).toHaveLength(1);
+    expect(proposal.paymentSchedule[0].visit).toBe(1);
+  });
+});
+
 describe('editorial proposal — every language and treatment', () => {
   const plasticItem: PlasticSurgeryItem = { id: 'rhinoplasty', name: 'Rhinoplasty', category: 'Face', priceEur: 2900, stay: '7 nights - 8 days', hospitalStay: '1 night' };
 

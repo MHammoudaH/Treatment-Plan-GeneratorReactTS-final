@@ -16,8 +16,8 @@ function baseOption(overrides: Partial<OptionInput> = {}): OptionInput {
   return { ...createOptionInput('opt-1', 'Test Option'), ...overrides };
 }
 
-/** A single-visit option with implant/crown/bridge quantities and (optionally) manual
- *  per-unit overrides so totals are exact, round numbers regardless of catalog markup. */
+/** A treatment option with implant/crown/bridge quantities and (optionally) manual per-unit
+ *  overrides. Implant presence automatically determines whether it has one or two visits. */
 function treatmentOption(input: {
   implants: number;
   crowns: number;
@@ -27,18 +27,55 @@ function treatmentOption(input: {
   bridgeUnitPrice?: number;
 }): OptionInput {
   return baseOption({
-    visits: 1,
+    visits: input.implants > 0 ? 2 : 1,
     implant: { itemId: null, count: input.implants, markupPercent: 0, finalUnitPriceOverride: input.implantUnitPrice ?? 0 },
     crown: { itemId: null, count: input.crowns, markupPercent: 0, finalUnitPriceOverride: input.crownUnitPrice ?? 0 },
     bridge: { itemId: null, count: input.bridges ?? 0, markupPercent: 0, finalUnitPriceOverride: input.bridgeUnitPrice ?? 0 },
     visit1: emptyVisitInput(),
-    visit2: null,
+    visit2: input.implants > 0 ? emptyVisitInput() : null,
   });
 }
 
 // ===========================================================================
 // §1-4 — no All-on-X, implants/crowns/bridge fully independent
 // ===========================================================================
+
+describe('automatic implant-led visit allocation', () => {
+  it('implant cases have two visits: implants and procedures first, crowns and bridges second', () => {
+    const option = baseOption({
+      visits: 1, // ignored: the workflow derives the visit count from implant quantity
+      implant: { itemId: null, count: 2, markupPercent: 0, finalUnitPriceOverride: 500 },
+      crown: { itemId: null, count: 4, markupPercent: 0, finalUnitPriceOverride: 100 },
+      bridge: { itemId: null, count: 1, markupPercent: 0, finalUnitPriceOverride: 200 },
+      procedures: [
+        { procedureId: 'sinus-1', quantity: 1, finalUnitPriceOverride: 300 },
+        { procedureId: 'bone-graft', quantity: 1, finalUnitPriceOverride: 150 },
+        { procedureId: 'surgical-extraction', quantity: 1, finalUnitPriceOverride: 125 },
+      ],
+      visit1: emptyVisitInput(),
+      visit2: null,
+    });
+    const result = calculateOption(option, 'EUR', 1);
+    expect(result.visits.count).toBe(2);
+    expect(result.visits.visit1.dentalTotal).toBe(1575);
+    expect(result.visits.visit2?.dentalTotal).toBe(600);
+  });
+
+  it('without implants, the whole treatment is one visit even if legacy data says two', () => {
+    const option = baseOption({
+      visits: 2,
+      implant: { itemId: null, count: 0, markupPercent: 0, finalUnitPriceOverride: null },
+      crown: { itemId: null, count: 4, markupPercent: 0, finalUnitPriceOverride: 100 },
+      bridge: { itemId: null, count: 1, markupPercent: 0, finalUnitPriceOverride: 200 },
+      visit1: emptyVisitInput(),
+      visit2: emptyVisitInput(),
+    });
+    const result = calculateOption(option, 'EUR', 1);
+    expect(result.visits.count).toBe(1);
+    expect(result.visits.visit1.dentalTotal).toBe(600);
+    expect(result.visits.visit2).toBeNull();
+  });
+});
 
 describe('implant/crown/bridge quantities are independent (§1-4, §23 #1-6)', () => {
   it('1: 4 implants + 28 crowns is valid', () => {
@@ -436,7 +473,8 @@ describe('calculateFinancing', () => {
     expect(f.cashRemaining).toBe(6100);
     expect(f.cashPerVisit).toBe(3050); // split across 2 visits
 
-    const oneVisit = calculateOption(treatmentOption({ implants: 1, crowns: 0, implantUnitPrice: 10000 }), 'USD', 1);
+    const oneVisitInput = baseOption({ visit1: { ...emptyVisitInput(), overrideTotal: 10000 }, visit2: null });
+    const oneVisit = calculateOption(oneVisitInput, 'USD', 1);
     const f2 = calculateFinancing(oneVisit, 'United States', 'installments');
     expect(f2.cashPerVisit).toBe(f2.cashRemaining);
   });
@@ -527,7 +565,7 @@ describe('cloneOptionForNewOption', () => {
   });
 
   it('a single-visit source (visit2 null) stays single-visit', () => {
-    const source = { ...fullyLoadedOption(), visits: 1 as const, visit2: null };
+    const source = { ...fullyLoadedOption(), implant: { ...fullyLoadedOption().implant, count: 0 }, visits: 1 as const, visit2: null };
     const clone = cloneOptionForNewOption(source, 'opt-2', 'Option 2');
     expect(clone.visit2).toBeNull();
   });

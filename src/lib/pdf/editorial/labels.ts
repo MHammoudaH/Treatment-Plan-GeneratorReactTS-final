@@ -473,6 +473,7 @@ const EN: EditorialLabels = {
     flight: 'Flight ticket',
     surgery: 'Surgery',
     visitSuffix: (n) => ` (visit ${n})`,
+    paymentSchedule: 'Payment by visit',
   },
   booking: {
     title: 'Transparent booking terms',
@@ -748,6 +749,7 @@ const RU: EditorialLabels = {
     flight: 'Авиабилет',
     surgery: 'Операция',
     visitSuffix: (n) => ` (визит ${n})`,
+    paymentSchedule: 'Оплата по визитам',
   },
   booking: {
     title: 'Прозрачные условия бронирования',
@@ -1023,6 +1025,7 @@ const FR: EditorialLabels = {
     flight: 'Billet d’avion',
     surgery: 'Chirurgie',
     visitSuffix: (n) => ` (visite ${n})`,
+    paymentSchedule: 'Paiement par visite',
   },
   booking: {
     title: 'Conditions de réservation transparentes',
@@ -1298,6 +1301,8 @@ const IT: EditorialLabels = {
     flight: 'Biglietto aereo',
     surgery: 'Chirurgia',
     visitSuffix: (n) => ` (visita ${n})`,
+    paymentSchedule: 'Pago por visita',
+    paymentSchedule: 'Pagamento per visita',
   },
   booking: {
     title: 'Condizioni di prenotazione trasparenti',
@@ -1848,6 +1853,7 @@ const AR: EditorialLabels = {
     flight: 'تذكرة الطيران',
     surgery: 'الجراحة',
     visitSuffix: (n) => ` (الزيارة ${n})`,
+    paymentSchedule: 'الدفع حسب الزيارة',
   },
   booking: {
     title: 'شروط حجز شفافة',

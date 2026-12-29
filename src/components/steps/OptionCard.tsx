@@ -58,9 +58,12 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
   const fxRate = display.currency === 'USD' ? 1 : display.fxRate;
   const result = useMemo(() => calculateOption(option, display.currency, fxRate, eurToUsdRate), [option, display.currency, fxRate, eurToUsdRate]);
   const implantCatalog = PRICING.implants.find((i) => i.id === option.implant.itemId) ?? null;
+  const visitCount: 1 | 2 = option.implant.count > 0 ? 2 : 1;
 
   function patch(partial: Partial<OptionInput>) {
-    onChange({ ...option, ...partial });
+    const next = { ...option, ...partial };
+    const hasImplants = next.implant.count > 0;
+    onChange({ ...next, visits: hasImplants ? 2 : 1, visit1CrownCount: 0, visit1VeneerCount: 0, visit2: hasImplants ? (next.visit2 ?? emptyVisitInput()) : null });
   }
 
   function patchVisit1(partial: Partial<VisitInput>) {
@@ -68,8 +71,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
   }
 
   function patchVisit2(partial: Partial<VisitInput>) {
-    if (!option.visit2) return;
-    patch({ visit2: { ...option.visit2, ...partial } });
+    patch({ visit2: { ...(option.visit2 ?? emptyVisitInput()), ...partial } });
   }
 
   function toggleProcedure(procedureId: string, checked: boolean) {
@@ -263,35 +265,16 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
         })}
       </div>
 
-      {/* VISIT PLAN */}
+      {/* VISIT PLAN — derived from the clinical workflow, not manually selected. */}
       <h4>Visit plan</h4>
-      <label>Number of visits</label>
-      <select
-        value={option.visits}
-        onChange={(e) => {
-          const visits = Number(e.target.value) as 1 | 2;
-          patch({ visits, visit2: visits === 2 ? (option.visit2 ?? emptyVisitInput()) : option.visit2 });
-        }}
-      >
-        <option value={2}>2 visits</option>
-        <option value={1}>1 visit</option>
-      </select>
-
-      {option.visits === 2 && (
-        <label>Crowns completed in visit 1 (remainder assigned to visit 2)</label>
-      )}
-      {option.visits === 2 && (
-        <NumberField min={0} max={option.crown.count} value={option.visit1CrownCount} onChange={(n) => patch({ visit1CrownCount: Math.max(0, n) })} />
-      )}
-      {option.visits === 2 && option.veneer.count > 0 && (
-        <>
-          <label>Veneers completed in visit 1 (remainder assigned to visit 2)</label>
-          <NumberField min={0} max={option.veneer.count} value={option.visit1VeneerCount} onChange={(n) => patch({ visit1VeneerCount: Math.max(0, n) })} />
-        </>
-      )}
+      <p className="hint">
+        {visitCount === 2
+          ? 'Two visits automatically: implants and preparatory procedures in Visit 1; crowns, veneers and bridges in Visit 2.'
+          : 'One visit automatically: all selected treatment and services are included in this visit.'}
+      </p>
 
       <VisitFields
-        title={option.visits === 1 ? 'Visit (single-visit plan)' : 'Visit 1'}
+        title={visitCount === 1 ? 'Visit (single-visit plan)' : 'Visit 1'}
         visit={option.visit1}
         computed={result.visits.visit1}
         onChange={patchVisit1}
@@ -301,10 +284,10 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
         eurToUsdRate={eurToUsdRate}
       />
 
-      {option.visits === 2 && option.visit2 && result.visits.visit2 && (
+      {visitCount === 2 && result.visits.visit2 && (
         <VisitFields
           title="Visit 2"
-          visit={option.visit2}
+          visit={option.visit2 ?? emptyVisitInput()}
           computed={result.visits.visit2}
           onChange={patchVisit2}
           money={money}
@@ -360,13 +343,13 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
         <strong className="option-subtotal">{money(result.totals.finalTotal)}</strong>
       </div>
 
-      {(option.visits === 2 || result.totals.flightTicket > 0) && (
+      {(visitCount === 2 || result.totals.flightTicket > 0) && (
         <div className="payment-breakdown">
           <div className="summary-row">
             <span>Visit 1</span>
             <strong>{money(result.totals.visit1)}</strong>
           </div>
-          {option.visits === 2 && (
+          {visitCount === 2 && (
             <div className="summary-row">
               <span>Visit 2</span>
               <strong>{money(result.totals.visit2)}</strong>
