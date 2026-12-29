@@ -145,7 +145,11 @@ describe('editorial proposal — payment by visit', () => {
     option.implant = { itemId: null, count: 2, markupPercent: 0, finalUnitPriceOverride: 500 };
     option.crown = { itemId: null, count: 4, markupPercent: 0, finalUnitPriceOverride: 100 };
     option.bridge = { itemId: null, count: 1, markupPercent: 0, finalUnitPriceOverride: 200 };
-    option.procedures = [{ procedureId: 'titanium-bar', quantity: 1, finalUnitPriceOverride: 150 }];
+    option.procedures = [
+      { procedureId: 'sinus-1', quantity: 1, finalUnitPriceOverride: 300 },
+      { procedureId: 'bone-graft', quantity: 1, finalUnitPriceOverride: 150 },
+      { procedureId: 'surgical-extraction', quantity: 1, finalUnitPriceOverride: 125 },
+    ];
     option.visit1.transfer = { selectedUsd: 0, selectedEur: 0, finalPriceOverride: 0 };
     option.visit2!.transfer = { selectedUsd: 0, selectedEur: 0, finalPriceOverride: 0 };
     state.patient = { name: 'Test Patient', arabicName: '', country: 'Germany', language: 'English' };
@@ -155,14 +159,14 @@ describe('editorial proposal — payment by visit', () => {
       settings: DEFAULT_EDITORIAL_SETTINGS, doctor: null, caseImages: [], hotelImages: [], coordinatorName: 'Alexander',
     });
     const html = generateEditorialProposalHtml(proposal);
-    expect(proposal.paymentSchedule).toEqual([{ visit: 1, amount: '€1,150' }, { visit: 2, amount: '€600' }]);
-    expect(proposal.price.final).toBe('€1,750');
+    expect(proposal.paymentSchedule).toEqual([{ visit: 1, amount: '€1,575' }, { visit: 2, amount: '€600' }]);
+    expect(proposal.price.final).toBe('€2,175');
     expect(proposal.lines.find((line) => line.kind === 'implants')?.visit).toBe(1);
     expect(proposal.lines.find((line) => line.kind === 'procedure')?.visit).toBe(1);
     expect(proposal.lines.find((line) => line.kind === 'crowns')?.visit).toBe(2);
     expect(proposal.lines.find((line) => line.kind === 'bridge')?.visit).toBe(2);
     expect(html).toContain('Payment by visit');
-    expect(html).toContain('€1,150');
+    expect(html).toContain('€1,575');
     expect(html).toContain('€600');
   });
 
