@@ -173,7 +173,7 @@ export interface OptionInput {
   /** Legacy persisted field; restorative veneers are automatically assigned to Visit 2 in implant cases. */
   visit1VeneerCount: number;
   visit1: VisitInput;
-  /** Required when `visits === 2`; ignored (treated as absent) when `visits === 1`. */
+  /** Visit 2 logistics and override settings; created automatically for implant cases when absent. */
   visit2: VisitInput | null;
   /** Optional plan-level flight-ticket cost — see `FlightTicketInput`. */
   flightTicket: FlightTicketInput;
