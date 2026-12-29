@@ -166,36 +166,24 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
   const visitTag = (n: 1 | 2): 1 | 2 | null => (twoVisits ? n : null);
 
   const lines: EditorialLine[] = [];
-  const product = (kind: EditorialLineKind, item: TreatmentLineItem) => {
-    if (item.quantity <= 0) return;
+  const product = (kind: EditorialLineKind, item: TreatmentLineItem, visit: 1 | 2 | null, quantity = item.quantity) => {
+    if (quantity <= 0) return;
     const state = !item.priceConfigured ? 'tbd' : display.showProductPrices ? 'amount' : 'included';
-    lines.push({
-      kind,
-      name: item.name ?? '',
-      origin: item.origin,
-      quantity: item.quantity,
+    lines.push({ kind, name: item.name ?? '', origin: item.origin, quantity,
       unitPrice: state === 'amount' ? money(item.finalUnitPrice) : null,
-      cost: state === 'amount' ? money(item.total) : null,
-      state,
-      visit: null,
-    });
+      cost: state === 'amount' ? money(quantity * item.finalUnitPrice) : null, state, visit });
   };
-  product('implants', treatment.implants);
-  product('veneers', treatment.veneers);
-  product('crowns', treatment.crowns);
-  product('bridge', treatment.bridge);
+  product('implants', treatment.implants, visitTag(1));
+  product('bridge', treatment.bridge, twoVisits ? visitTag(2) : null);
+  product('crowns', treatment.crowns, twoVisits ? visitTag(1) : null, visits.visit1.crowns);
+  if (twoVisits && visits.visit2) product('crowns', treatment.crowns, visitTag(2), visits.visit2.crowns);
+  product('veneers', treatment.veneers, twoVisits ? visitTag(1) : null, visits.visit1.veneers);
+  if (twoVisits && visits.visit2) product('veneers', treatment.veneers, visitTag(2), visits.visit2.veneers);
   for (const procedure of treatment.procedures) {
     const state = !procedure.priceConfigured ? 'tbd' : display.showProductPrices ? 'amount' : 'included';
-    lines.push({
-      kind: 'procedure',
-      name: procedure.name,
-      origin: null,
-      quantity: procedure.quantity,
+    lines.push({ kind: 'procedure', name: procedure.name, origin: null, quantity: procedure.quantity,
       unitPrice: state === 'amount' ? money(procedure.unitPrice) : null,
-      cost: state === 'amount' ? money(procedure.total) : null,
-      state,
-      visit: null,
-    });
+      cost: state === 'amount' ? money(procedure.total) : null, state, visit: visitTag(1) });
   }
 
   const stays: EditorialStay[] = [];
@@ -295,6 +283,11 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
     stays,
     transfers,
     lines,
+    paymentSchedule: [
+      { visit: 1, amount: money(visits.visit1.finalTotal) },
+      ...(twoVisits && visits.visit2 ? [{ visit: 2, amount: money(visits.visit2.finalTotal) }] : []),
+    ],
+    flightTicket: totals.flightTicket > 0 ? money(totals.flightTicket) : null,
     price: priceBlock(
       totals.finalTotal,
       totals.calculatedTotal,
@@ -387,6 +380,8 @@ export function editorialFromPlastic(input: PlasticPremiumInput, options: Plasti
     stays,
     transfers,
     lines,
+    paymentSchedule: [],
+    flightTicket: null,
     price: priceBlock(
       input.amounts.total,
       input.amounts.calculatedTotal,
