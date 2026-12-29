@@ -47,13 +47,17 @@ describe('automatic implant-led visit allocation', () => {
       implant: { itemId: null, count: 2, markupPercent: 0, finalUnitPriceOverride: 500 },
       crown: { itemId: null, count: 4, markupPercent: 0, finalUnitPriceOverride: 100 },
       bridge: { itemId: null, count: 1, markupPercent: 0, finalUnitPriceOverride: 200 },
-      procedures: [{ procedureId: 'titanium-bar', quantity: 1, finalUnitPriceOverride: 150 }],
+      procedures: [
+        { procedureId: 'sinus-1', quantity: 1, finalUnitPriceOverride: 300 },
+        { procedureId: 'bone-graft', quantity: 1, finalUnitPriceOverride: 150 },
+        { procedureId: 'surgical-extraction', quantity: 1, finalUnitPriceOverride: 125 },
+      ],
       visit1: emptyVisitInput(),
       visit2: null,
     });
     const result = calculateOption(option, 'EUR', 1);
     expect(result.visits.count).toBe(2);
-    expect(result.visits.visit1.dentalTotal).toBe(1150);
+    expect(result.visits.visit1.dentalTotal).toBe(1575);
     expect(result.visits.visit2?.dentalTotal).toBe(600);
   });
 
