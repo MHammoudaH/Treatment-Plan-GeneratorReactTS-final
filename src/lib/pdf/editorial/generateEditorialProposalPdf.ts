@@ -295,6 +295,10 @@ const CSS = `
   .price-card hr { border: 0; border-top: 1px solid rgba(255,255,255,.14); margin: 20px 0; }
   .price-card p { font-size: 10pt; line-height: 1.5; color: var(--ondark); }
   .price-card .valid { margin-top: 8px; font-size: 9.5pt; font-weight: 700; letter-spacing: .06em; color: #fff; }
+  .payment-schedule { margin: 12px 0; padding: 10px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; text-align: start; }
+  .payment-schedule .eyebrow { margin-bottom: 7px; font-size: 8pt; }
+  .payment-row { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5pt; line-height: 1.45; color: var(--ondark); margin-top: 4px; }
+  .payment-row strong { color: #fff; white-space: nowrap; }
   .price-col { display: flex; flex-direction: column; gap: 12px; }
   .price-col.tight .price-card { padding: 22px 24px; }
   .price-col.tight .price-card .amount { font-size: 38pt; margin: 6px 0; }
@@ -377,18 +381,18 @@ function lineText(line: EditorialLine, p: EditorialProposal, L: EditorialLabels)
   switch (line.kind) {
     case 'implants': {
       const brand = lang === 'Arabic' ? [line.name, translateOrigin(line.origin, 'Arabic')].filter(Boolean).join(' · ') : withOrigin(line.name, line.origin, lang);
-      return [`${L.plan.implants(line.quantity)}${brand ? ` — ${brand}` : ''}`, perUnit];
+      return [`${L.plan.implants(line.quantity)}${brand ? ` — ${brand}` : ''}${suffix}`, perUnit];
     }
     case 'veneers': {
       const specific = line.name && line.name.toLowerCase() !== 'veneers' && !p.dental?.emax ? ` — ${translateProductName(line.name, lang)}` : '';
-      return [`${L.plan.veneers(line.quantity, Boolean(p.dental?.emax))}${specific}`, perUnit];
+      return [`${L.plan.veneers(line.quantity, Boolean(p.dental?.emax))}${specific}${suffix}`, perUnit];
     }
     case 'crowns':
-      return [`${L.plan.crowns(line.quantity)}${line.name ? ` — ${translateProductName(line.name, lang)}` : ''}`, perUnit];
+      return [`${L.plan.crowns(line.quantity)}${line.name ? ` — ${translateProductName(line.name, lang)}` : ''}${suffix}`, perUnit];
     case 'bridge':
-      return [`${L.plan.bridges(line.quantity)}${line.name ? ` — ${line.name}` : ''}`, perUnit];
+      return [`${L.plan.bridges(line.quantity)}${line.name ? ` — ${line.name}` : ''}${suffix}`, perUnit];
     case 'procedure':
-      return [translateProcedureName(line.name, lang), perUnit];
+      return [`${translateProcedureName(line.name, lang)}${suffix}`, perUnit];
     case 'hotel': {
       const nights = formatStayCount(line.quantity, 'night', lang);
       return [`${L.cost.hotelAt(line.name)}${suffix}`, line.unitPrice ? `${nights} × ${line.unitPrice}` : nights];
@@ -749,6 +753,7 @@ export function generateEditorialProposalHtml(p: EditorialProposal): string {
           ${p.price.savings ? `<div class="save">${t(O.savings(p.price.savings, p.price.percent))}</div>` : ''}
           ${p.offer.validUntil ? `<div class="valid">${t(O.validUntil(p.offer.validUntil))}</div>` : ''}
           <hr>
+          ${p.paymentSchedule.length ? `<div class="payment-schedule"><div class="eyebrow">${t(L.cost.paymentSchedule)}</div>${p.paymentSchedule.map((payment) => `<div class="payment-row"><span>${t(L.cost.visitSuffix(payment.visit).replace(/[()]/g, '').trim())}</span><strong>${amount(payment.amount)}</strong></div>`).join('')}${p.flightTicket ? `<div class="payment-row"><span>${t(L.cost.flight)}</span><strong>${amount(p.flightTicket)}</strong></div>` : ''}</div>` : ''}
           <p>${t(p.price.deposit ? L.cost.deposit(p.price.final, p.price.deposit) : L.cost.noDeposit(p.price.final))}</p>
         </div>
         ${conditions.length ? `<div class="conditions"><div class="eyebrow">${t(O.conditionsTitle)}</div><ul>${conditions.map((c) => `<li>${t(c)}</li>`).join('')}</ul></div>` : ''}
