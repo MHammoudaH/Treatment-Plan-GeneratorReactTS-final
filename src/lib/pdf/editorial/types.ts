@@ -211,6 +211,11 @@ export interface EditorialTransfer {
   amount: string | null;
 }
 
+export interface EditorialPayment {
+  visit: 1 | 2;
+  amount: string;
+}
+
 export interface EditorialPrice {
   final: string;
   /** Only set when there is a discount: the calculated price before it. */
@@ -255,6 +260,10 @@ export interface EditorialProposal {
   stays: EditorialStay[];
   transfers: EditorialTransfer[];
   lines: EditorialLine[];
+  /** Authoritative per-visit amounts from the pricing engine, after visit overrides and discount allocation. */
+  paymentSchedule: EditorialPayment[];
+  /** Optional plan-level flight ticket; never included in a visit amount. */
+  flightTicket: string | null;
   price: EditorialPrice;
   offer: EditorialOffer;
   /** Whether the warranty card is printed (veneer plans only). */
