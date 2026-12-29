@@ -16,8 +16,8 @@ function baseOption(overrides: Partial<OptionInput> = {}): OptionInput {
   return { ...createOptionInput('opt-1', 'Test Option'), ...overrides };
 }
 
-/** A single-visit option with implant/crown/bridge quantities and (optionally) manual
- *  per-unit overrides so totals are exact, round numbers regardless of catalog markup. */
+/** A treatment option with implant/crown/bridge quantities and (optionally) manual per-unit
+ *  overrides. Implant presence automatically determines whether it has one or two visits. */
 function treatmentOption(input: {
   implants: number;
   crowns: number;
