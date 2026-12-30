@@ -15,6 +15,7 @@ import { SaveToRecordsOption } from '../records/SaveToRecordsOption';
 import { EditorialProposalFields } from '../EditorialProposalFields';
 import { editorialFromDental } from '../../lib/pdf/editorial/buildEditorialProposal';
 import { generateEditorialProposalPdf } from '../../lib/pdf/editorial/generateEditorialProposalPdf';
+import { generatePatientJourneyProposalPdf } from '../../lib/pdf/editorial/generatePatientJourneyProposalPdf';
 import { dentalCaseCategory, dentalCasePhotos, defaultDentalCases, hotelPhotosForStays } from '../../data/clinicPhotos';
 import { PackageDiscountFields } from '../PackageDiscountFields';
 import { emptyPackageDiscount } from '../../lib/pricing/packageDiscount';
@@ -102,6 +103,24 @@ export function Step4Confirm() {
       coordinatorName: user?.name ?? '',
     });
     generateEditorialProposalPdf(proposal);
+    const quoted = { ...pdfData, options: [pdfData.options[optionIndex]] };
+    void recordSaver.save(pdfData.patient.name, dentalQuoteSnapshot(quoted, 'premium'), dentalPlanFromState(state));
+  }
+
+  /** Six-page patient journey proposal: clinical information, treatment, visits, finances and booking. */
+  function handlePatientJourneyPdf() {
+    const pdfData = buildQuotationPdfData(state);
+    if (state.notes.trim()) pdfData.notes = state.notes.trim();
+    const optionIndex = Math.min(proposalOptionIndex, Math.max(0, pdfData.options.length - 1));
+    const proposal = editorialFromDental(pdfData, {
+      optionIndex,
+      settings: state.editorial,
+      doctor: leadDoctor ? toEditorialDoctor(leadDoctor, state.patient.language) : null,
+      caseImages: state.caseImages,
+      hotelImages: state.hotelImages,
+      coordinatorName: user?.name ?? '',
+    });
+    generatePatientJourneyProposalPdf(proposal);
     const quoted = { ...pdfData, options: [pdfData.options[optionIndex]] };
     void recordSaver.save(pdfData.patient.name, dentalQuoteSnapshot(quoted, 'premium'), dentalPlanFromState(state));
   }
