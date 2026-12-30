@@ -43,8 +43,10 @@ function objective(p:EditorialProposal,c:Copy):string {
   if(d.procedures.length) bits.push(...d.procedures.map(x=>x.quantity+' × '+x.name));
   return bits.join(' · ') || '—';
 }
-function lineRow(line:EditorialLine,c:Copy):string {
-  const detail=[line.quantity>1?String(line.quantity):'',line.name,line.visit?c.visit+' '+line.visit:''].filter(Boolean).join(' · ');
+function lineRow(line:EditorialLine,c:Copy,language:EditorialProposal['language']):string {
+  const rawName=line.kind==='procedure'?translateProcedureName(line.name,language):['implants','crowns','veneers','bridge'].includes(line.kind)?translateProductName(line.name,language):line.name;
+  const name=line.kind==='implants'&&line.origin?withOrigin(rawName,line.origin,language):rawName;
+  const detail=[line.quantity>1?String(line.quantity):'',name,line.visit?c.visit+' '+line.visit:''].filter(Boolean).join(' · ');
   const cost=line.state==='amount'?money(line.cost):line.state==='tbd'?'To be confirmed':c.included;
   return '<tr><td>'+esc(kindLabel(line.kind,c))+'</td><td>'+esc(detail)+'</td><td>'+cost+'</td></tr>';
 }
