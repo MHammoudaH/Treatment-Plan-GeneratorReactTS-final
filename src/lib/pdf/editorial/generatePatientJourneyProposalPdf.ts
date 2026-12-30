@@ -57,9 +57,9 @@ export function generatePatientJourneyProposalPdf(p:EditorialProposal):void {
   const treatmentRows=p.lines.filter(x=>['implants','crowns','veneers','bridge','procedure','surgery'].includes(x.kind)).map(x=>lineRow(x,c)).join('');
   const visitCount=p.paymentSchedule.length||1;
   const visitBlocks=p.paymentSchedule.map(pay=>{
-    const visitLines=p.lines.filter(line=>line.visit===pay.visit);
-    const stay=p.stays.filter(x=>x.visit===pay.visit).map(x=>x.hotelName+' · '+x.nights+' nights').join(', ');
-    const transfers=p.transfers.filter(x=>x.visit===pay.visit);
+    const visitLines=p.lines.filter(line=>line.visit===pay.visit||(visitCount===1&&line.visit===null));
+    const stay=p.stays.filter(x=>x.visit===pay.visit||(visitCount===1&&x.visit===null)).map(x=>x.hotelName+' · '+x.nights+' nights').join(', ');
+    const transfers=p.transfers.filter(x=>x.visit===pay.visit||(visitCount===1&&x.visit===null));
     return '<article class="visit"><h3>'+esc(c.visit+' '+pay.visit)+'</h3><ul>'+visitLines.map(x=>'<li>'+esc(kindLabel(x.kind,c)+': '+[x.name,x.quantity>1?'× '+x.quantity:''].filter(Boolean).join(' '))+'</li>').join('')+'</ul>'+(stay?'<p><b>'+esc(c.stay)+':</b> '+esc(stay)+'</p>':'')+(transfers.length?'<p><b>'+esc(c.transfers)+':</b> '+esc(transfers.map(x=>x.amount||c.included).join(' · '))+'</p>':'')+'<strong class="visit-total">'+money(pay.amount)+'</strong></article>';
   }).join('');
   const financeRows=rows||'<tr><td colspan="3">—</td></tr>';
