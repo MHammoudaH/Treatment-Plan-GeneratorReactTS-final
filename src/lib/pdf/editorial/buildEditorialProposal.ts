@@ -284,8 +284,8 @@ export function editorialFromDental(data: QuotationPdfData, options: DentalEdito
     transfers,
     lines,
     paymentSchedule: [
-      { visit: 1, amount: money(visits.visit1.finalTotal) },
-      ...(twoVisits && visits.visit2 ? [{ visit: 2, amount: money(visits.visit2.finalTotal) }] : []),
+      { visit: 1 as const, amount: money(visits.visit1.finalTotal) },
+      ...(twoVisits && visits.visit2 ? [{ visit: 2 as const, amount: money(visits.visit2.finalTotal) }] : []),
     ],
     flightTicket: totals.flightTicket > 0 ? money(totals.flightTicket) : null,
     price: priceBlock(
