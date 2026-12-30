@@ -210,7 +210,7 @@ export function OptionCard({ option, onChange, onRemove, display, eurToUsdRate, 
         {DENTAL_PROCEDURES.map((proc) => {
           const selection = option.procedures.find((p) => p.procedureId === proc.id);
           const checked = Boolean(selection);
-          const configured = priceFor(proc.price, display.currency, fxRate, eurToUsdRate) !== null;
+          const configured = dentalPriceFor(proc.price, display.currency, fxRate, eurToUsdRate) !== null;
           const unavailable = proc.available === false;
           return (
             <div className={`procedure-item${unavailable ? ' procedure-unavailable' : ''}`} key={proc.id}>
