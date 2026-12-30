@@ -1578,6 +1578,7 @@ const ES: EditorialLabels = {
     flight: 'Billete de avión',
     surgery: 'Cirugía',
     visitSuffix: (n) => ` (visita ${n})`,
+    paymentSchedule: 'Pago por visita',
   },
   booking: {
     title: 'Condiciones de reserva transparentes',
