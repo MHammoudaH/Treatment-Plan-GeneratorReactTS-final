@@ -191,6 +191,7 @@ export interface EditorialLabels {
     flight: string;
     surgery: string;
     visitSuffix: (n: number) => string;
+    paymentSchedule: string;
   };
   booking: {
     title: string;
@@ -1301,7 +1302,6 @@ const IT: EditorialLabels = {
     flight: 'Biglietto aereo',
     surgery: 'Chirurgia',
     visitSuffix: (n) => ` (visita ${n})`,
-    paymentSchedule: 'Pago por visita',
     paymentSchedule: 'Pagamento per visita',
   },
   booking: {
