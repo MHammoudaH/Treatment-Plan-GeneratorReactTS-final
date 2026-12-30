@@ -264,6 +264,9 @@ export function Step4Confirm() {
         <button type="button" onClick={handleSimplePdf}>
           Generate Simple Quotation PDF
         </button>
+        <button type="button" onClick={handlePatientJourneyPdf} disabled={state.options.length === 0}>
+          Generate Patient Journey Proposal PDF
+        </button>
         <button type="button" onClick={handlePremiumPdf} disabled={state.options.length === 0}>
           Generate Premium Proposal PDF
         </button>
